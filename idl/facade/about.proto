@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package facade.about;
+
+import "api.proto";
+import "common.proto";
+
+option go_package = "/facade/about";
+
+service AboutService {
+  rpc About(common.Empty) returns (common.Empty) {
+    option (api.post) = "/about";
+  }
+}

@@ -1,0 +1,12 @@
+syntax = 'proto3';
+
+package facade.common;
+
+import "api.proto";
+import "common.proto";
+
+option go_package = "facade/home";
+
+service HomeService {
+  rpc Home(common.Empty) returns (Empty) { option (api.get) = "/"; }
+}

@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package facade.order;
+
+import "api.proto";
+import "common.proto";
+
+option go_package = "/facade/order";
+
+service OrderService {
+  rpc OrderList(common.Empty) returns (common.Empty) {
+    option (api.get) = "/order";
+  }
+}
