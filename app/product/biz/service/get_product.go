@@ -16,10 +16,10 @@ package service
 
 import (
 	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
 
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/redis"
-	"github.com/cloudwego/biz-demo/gomall/app/product/biz/model"
 	product "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 	"github.com/cloudwego/kitex/pkg/kerrors"
 )
@@ -38,17 +38,25 @@ func (s *GetProductService) Run(req *product.GetProductReq) (resp *product.GetPr
 		return nil, kerrors.NewBizStatusError(40000, "product id is required")
 	}
 
-	p, err := model.NewCachedProductQuery(model.NewProductQuery(s.ctx, mysql.DB), redis.RedisClient).GetById(int(req.Id))
+	p, err := dal.NewCachedProductQuery(dal.NewProductQuery(s.ctx, mysql.DB), redis.RedisClient).GetById(int(req.Id))
+	if err != nil {
+		return nil, err
+	}
+	shop, err := dal.GetShopById(mysql.DB, s.ctx, p.ShopId)
 	if err != nil {
 		return nil, err
 	}
 	return &product.GetProductResp{
 		Product: &product.Product{
 			Id:          uint32(p.ID),
-			Picture:     p.Picture,
-			Price:       p.Price,
+			Title:       p.Title,
 			Description: p.Description,
-			Name:        p.Name,
+			ShopName:    shop.Name,
+			Brand:       p.Brand,
+			Images:      p.Images,
+			Price:       p.Price,
+			Procity:     p.Procity,
+			RealSales:   int32(p.RealSales),
 		},
 	}, err
 }

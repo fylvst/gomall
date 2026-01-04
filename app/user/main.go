@@ -68,5 +68,6 @@ func kitexInit() (opts []server.Option) {
 	}
 
 	opts = append(opts, server.WithServiceAddr(addr), server.WithSuite(serversuite.CommonServerSuite{CurrentServiceName: serviceName, RegistryAddr: conf.GetConf().Registry.RegistryAddress[0]}))
+	opts = append(opts, server.WithMiddleware(serversuite.LoggingMiddleware()))
 	return
 }

@@ -2,32 +2,33 @@ syntax = "proto3";
 
 package  checkout;
 
-import "payment.proto";
+import "order.proto";
 
 option go_package = "/checkout";
 
 service CheckoutService {
   rpc Checkout(CheckoutReq) returns (CheckoutResp) {}
-}
-
-message Address {
-  string street_address = 1;
-  string city = 2;
-  string state = 3;
-  string country = 4;
-  string zip_code = 5;
+  rpc HandlePaymentNotification(PaymentNotificationRequest) returns (PaymentNotificationResp) {}
 }
 
 message CheckoutReq {
   uint32 user_id = 1;
-  string firstname = 2;
-  string lastname = 3;
-  string email = 4;
-  Address address = 5;
-  payment.CreditCardInfo credit_card = 6;
+  string name = 2;
+  string email = 3;
+  order.Address address = 4;
+}
+
+message PaymentNotificationRequest {
+  string checkout_id = 1;
+  string trade_no = 2;
+  float amount = 3;
+  string trade_status = 4;
+}
+
+message PaymentNotificationResp {
+
 }
 
 message CheckoutResp {
-  string order_id = 1;
-  string transaction_id = 2;
+  string Url = 1;
 }

@@ -46,3 +46,36 @@ func GetCart(ctx context.Context, c *app.RequestContext) {
 	}
 	model.SendResponse(c, "", resp)
 }
+
+func ClearCart(ctx context.Context, c *app.RequestContext) {
+	var err error
+	var req common.Empty
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+
+	resp, err := service.NewCartService(ctx, c).ClearCart(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	model.SendResponse(c, "", resp)
+}
+
+func ListRegion(ctx context.Context, c *app.RequestContext) {
+	var err error
+	var req cart.ListRegionReq
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	resp, err := service.NewCartService(ctx, c).ListRegion(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	model.SendResponse(c, "", resp)
+}

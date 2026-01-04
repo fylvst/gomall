@@ -1,0 +1,24 @@
+kafka:
+  topic:
+    order_create: "order-create-topic"
+    order_update: "order-update-topic"
+    order_paid: "order-paid-topic"
+    order_cancel: "order-cancel-topic"
+    payment_success: "payment-success-topic"
+    payment_failed: "payment-failed-topic"
+    inventory_lock: "inventory-lock-topic"
+    empty_cart: "cart-empty-topic"
+    rollback_deduct: "rollback-deduct-topic"
+    confirm_deduct: "confirm-deduct-topic"
+  consumer:
+    order_group_id: "order-service-group"
+    payment_group_id: "payment-service-group"
+    inventory_group_id: "inventory-service-group"
+    cart_group_id: "cart-service-group"
+
+alipay:
+  app_id: 9021000158677064
+  private_key: ../../key/RSA2048-PublicKey.txt
+  public_key: ../../key/应用公钥RSA2048.txt
+  notify_url: https://scot-unraking-unmordantly.ngrok-free.dev/pay/alipay/notify
+  return_url: http://localhost:5173/orders/result?checkoutId=%s

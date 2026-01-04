@@ -39,8 +39,18 @@ func (s *OrderServiceImpl) ListOrder(ctx context.Context, req *order.ListOrderRe
 }
 
 // MarkOrderPaid implements the OrderServiceImpl interface.
-func (s *OrderServiceImpl) MarkOrderPaid(ctx context.Context, req *order.MarkOrderPaidReq) (resp *order.MarkOrderPaidResp, err error) {
+func (s *OrderServiceImpl) MarkOrderPaid(ctx context.Context, req *order.OrderPaidReq) (resp *order.OrderPaidResp, err error) {
 	resp, err = service.NewMarkOrderPaidService(ctx).Run(req)
 
+	return resp, err
+}
+
+func (s *OrderServiceImpl) GetOrderByCheckoutId(ctx context.Context, req *order.GetOrderReq) (resp *order.GetOrderResp, err error) {
+	resp, err = service.NewGetOrderService(ctx).GetByCheckoutId(req)
+	return resp, err
+}
+
+func (s *OrderServiceImpl) GetOrderById(ctx context.Context, req *order.GetOrderByIdReq) (resp *order.GetOrderByIdResp, err error) {
+	resp, err = service.NewGetOrderService(ctx).GetByOrderId(req)
 	return resp, err
 }

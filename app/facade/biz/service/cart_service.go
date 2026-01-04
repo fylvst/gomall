@@ -9,6 +9,7 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/app/facade/utils"
 	cart1 "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/cart"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/user"
 	"github.com/cloudwego/hertz/pkg/app"
 	utils1 "github.com/cloudwego/hertz/pkg/common/utils"
 	"strconv"
@@ -45,7 +46,7 @@ func (s *CartService) GetCart(req *common.Empty) (map[string]interface{}, error)
 		return nil, err
 	}
 	cart := resp.Cart
-	items := make([]map[string]string, 0)
+	items := make([]map[string]any, 0)
 	total := float32(0)
 	for _, item := range cart.Items {
 		productResp, err := rpc.ProductClient.GetProduct(s.ctx, &product.GetProductReq{Id: item.ProductId})
@@ -56,12 +57,12 @@ func (s *CartService) GetCart(req *common.Empty) (map[string]interface{}, error)
 			continue
 		}
 		p := productResp.Product
-		items = append(items, map[string]string{
-			"name":    p.Name,
-			"desc":    p.Description,
-			"picture": p.Picture,
-			"price":   strconv.FormatFloat(float64(p.Price), 'f', 2, 64),
-			"qty":     strconv.Itoa(int(item.Quantity)),
+		items = append(items, map[string]any{
+			"title":  p.Title,
+			"desc":   p.Description,
+			"images": p.Images,
+			"price":  strconv.FormatFloat(float64(p.Price), 'f', 2, 64),
+			"qty":    strconv.Itoa(int(item.Quantity)),
 		})
 		total += float32(item.Quantity) * p.Price
 	}
@@ -69,5 +70,27 @@ func (s *CartService) GetCart(req *common.Empty) (map[string]interface{}, error)
 		"title": "Cart",
 		"items": items,
 		"total": strconv.FormatFloat(float64(total), 'f', 2, 64),
+	}, nil
+}
+
+func (s *CartService) ClearCart(req *common.Empty) (*common.Empty, error) {
+	userId := utils.GetUserIdFromCtx(s.ctx)
+	if userId == 0 {
+		return nil, errors.New("userId is empty")
+	}
+	_, err := rpc.CartClient.EmptyCart(s.ctx, &cart1.EmptyCartReq{UserId: userId})
+	if err != nil {
+		return nil, err
+	}
+	return &common.Empty{}, nil
+}
+
+func (s *CartService) ListRegion(c *cart.ListRegionReq) (map[string]any, error) {
+	resp, err := rpc.UserClient.GetRegion(s.ctx, &user.GetRegionReq{RegionType: c.RegionType, ParentId: c.ParentId})
+	if err != nil {
+		return nil, err
+	}
+	return utils1.H{
+		"regions": resp.Regions,
 	}, nil
 }

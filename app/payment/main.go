@@ -15,8 +15,15 @@
 package main
 
 import (
+	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal/mysql"
+	"github.com/cloudwego/biz-demo/gomall/app/payment/infra/mq/consumer"
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"net"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/payment/conf"
@@ -44,15 +51,31 @@ func main() {
 	})
 	mtl.InitTracing(serviceName)
 	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
+	config_contract.InitConf("../../common/config-contract/conf.yaml")
 	dal.Init()
 	opts := kitexInit()
 
-	svr := paymentservice.NewServer(new(PaymentServiceImpl), opts...)
+	paymentConsumer := consumer.NewPaymentConsumer(conf.GetConf().Kafka.Brokers,
+		config_contract.GetConf().Kafka.Consumer.PaymentGroupId,
+		[]string{
+			config_contract.GetConf().Kafka.Topic.PaymentSuccess,
+			config_contract.GetConf().Kafka.Topic.PaymentFailed,
+		}, mysql.DB)
+	ctx, cancel := context.WithCancel(context.Background())
+	go paymentConsumer.Start(ctx)
 
+	svr := paymentservice.NewServer(new(PaymentServiceImpl), opts...)
 	err := svr.Run()
 	if err != nil {
 		klog.Error(err.Error())
 	}
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	cancel()
+	paymentConsumer.Close()
+	klog.Infof("payment service exit")
 }
 
 func kitexInit() (opts []server.Option) {

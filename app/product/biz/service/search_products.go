@@ -16,8 +16,9 @@ package service
 
 import (
 	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/es"
-
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
 	product "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 )
 
@@ -30,21 +31,6 @@ func NewSearchProductsService(ctx context.Context) *SearchProductsService {
 
 // Run create note info
 func (s *SearchProductsService) Run(req *product.SearchProductsReq) (resp *product.SearchProductsResp, err error) {
-	// Finish your business logic.
-	fliterMap := map[string]interface{}{
-		"name":        req.Query,
-		"description": req.Query,
-	}
-	p, err := es.SearchProduct(s.ctx, fliterMap)
-	var results []*product.Product
-	for _, v := range p {
-		results = append(results, &product.Product{
-			Id:          uint32(v.ID),
-			Name:        v.Name,
-			Description: v.Description,
-			Picture:     v.Picture,
-			Price:       v.Price,
-		})
-	}
-	return &product.SearchProductsResp{Results: results}, err
+	p, total, err := dal.NewESProductQuery(s.ctx, mysql.DB, es.GetESClient()).SearchProduct(req.Query, int(req.Page), int(req.PageSize))
+	return &product.SearchProductsResp{Results: p, Total: total}, err
 }

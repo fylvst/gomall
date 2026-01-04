@@ -15,7 +15,10 @@
 package mtl
 
 import (
+	"gopkg.in/natefinch/lumberjack.v2"
+	"gorm.io/gorm/logger"
 	"io"
+	"log"
 	"os"
 	"time"
 
@@ -48,4 +51,22 @@ func InitLog(ioWriter io.Writer) {
 	klog.SetLogger(log)
 	klog.SetLevel(klog.LevelTrace)
 	klog.SetOutput(output)
+}
+
+func GormLogger() logger.Interface {
+	w := &lumberjack.Logger{
+		Filename:   "log/sql.log",
+		MaxSize:    10,
+		MaxBackups: 50,
+		MaxAge:     3,
+		Compress:   true,
+	}
+	return logger.New(
+		log.New(zapcore.AddSync(w), "\r\n", log.LstdFlags),
+		logger.Config{
+			SlowThreshold: time.Second,
+			LogLevel:      logger.Info,
+			Colorful:      false,
+		},
+	)
 }

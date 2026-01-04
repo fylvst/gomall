@@ -15,7 +15,6 @@
 package rpc
 
 import (
-	"context"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/conf"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/mtl"
 	"github.com/cloudwego/biz-demo/gomall/common/clientsuite"
@@ -24,12 +23,10 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/email/emailservice"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order/orderservice"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/payment/paymentservice"
-	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product/productcatalogservice"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/user/userservice"
 	"github.com/cloudwego/kitex/client"
 	"github.com/cloudwego/kitex/pkg/circuitbreak"
-	"github.com/cloudwego/kitex/pkg/fallback"
 	"github.com/cloudwego/kitex/pkg/rpcinfo"
 	prometheus "github.com/kitex-contrib/monitor-prometheus"
 	"sync"
@@ -71,26 +68,7 @@ func initProductClient() {
 	})
 	cbs.UpdateServiceCBConfig("user/product/GetProduct", circuitbreak.CBConfig{Enable: true, ErrRate: 0.5, MinSample: 2})
 
-	opts = append(opts, commonSuite, client.WithCircuitBreaker(cbs), client.WithFallback(fallback.NewFallbackPolicy(fallback.UnwrapHelper(func(ctx context.Context, req, resp interface{}, err error) (fbResp interface{}, fbErr error) {
-		methodName := rpcinfo.GetRPCInfo(ctx).To().Method()
-		if err == nil {
-			return resp, err
-		}
-		if methodName != "ListProducts" {
-			return resp, err
-		}
-		return &product.ListProductsResp{
-			Products: []*product.Product{
-				{
-					Price:       6.6,
-					Id:          3,
-					Picture:     "/static/image/t-shirt.jpeg",
-					Name:        "T-Shirt",
-					Description: "CloudWeGo T-Shirt",
-				},
-			},
-		}, nil
-	}))))
+	opts = append(opts, commonSuite, client.WithCircuitBreaker(cbs))
 	opts = append(opts, client.WithTracer(prometheus.NewClientTracer("", "", prometheus.WithDisableServer(true), prometheus.WithRegistry(mtl.Registry))))
 
 	ProductClient, err = productcatalogservice.NewClient("product", opts...)
@@ -140,4 +118,3 @@ func initEmailClient() {
 		panic(err)
 	}
 }
-

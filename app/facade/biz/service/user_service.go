@@ -2,17 +2,17 @@ package service
 
 import (
 	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/auth"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/common"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/conf"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/rpc"
+	"github.com/cloudwego/biz-demo/gomall/app/facade/utils"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/user"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol"
 	"github.com/cloudwego/kitex/pkg/klog"
-	"github.com/golang-jwt/jwt/v4"
 	"github.com/hertz-contrib/sessions"
-	"time"
 )
 
 type UserService struct {
@@ -54,21 +54,14 @@ func (s *UserService) Login(req *auth.LoginReq) (int32, error) {
 		return 0, err
 	}
 	//redis记录session
-	session := sessions.Default(s.requestContext)
+	/*session := sessions.Default(s.requestContext)
 	session.Set("user_id", res.UserId)
 	err = session.Save()
 	if err != nil {
 		return 0, err
-	}
+	}*/
 	//创建token
-	token := jwt.New(jwt.GetSigningMethod("HS256"))
-	claims := token.Claims.(jwt.MapClaims)
-	claims["user_id"] = res.UserId
-
-	expire := time.Now().Add(time.Duration(conf.GetConf().Hertz.TokenMaxAge) * time.Second)
-	claims["exp"] = expire.Unix()
-	claims["iat"] = time.Now().Unix()
-	tokenString, err := token.SignedString([]byte(conf.GetConf().Hertz.SecretKey))
+	tokenString, err := utils.GenerateJWT(res.UserId)
 	if err != nil {
 		return 0, err
 	}
@@ -77,8 +70,18 @@ func (s *UserService) Login(req *auth.LoginReq) (int32, error) {
 }
 
 func (s *UserService) Logout(req *common.Empty) {
+	// 清除redis session
 	session := sessions.Default(s.requestContext)
 	session.Clear()
 	session.Save()
+	// 设置cookie为过期
+	s.requestContext.SetCookie("jwt", "", -1, "/", "", protocol.CookieSameSiteLaxMode, true, true)
+	// 将jwt加入黑名单
+	tokenString := string(s.requestContext.Cookie("jwt"))
+	claims, _ := utils.ParseJwt(tokenString)
+	jti := claims["jti"].(string)
+	exp := int64(claims["exp"].(float64))
+
+	_ = utils.BlockJwt(s.ctx, dal.RedisClient, jti, exp)
 	return
 }

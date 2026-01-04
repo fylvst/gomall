@@ -12,3 +12,8 @@ service OrderService {
     option (api.get) = "/order";
   }
 }
+
+message ListOrderReq {
+  int32 page = 1 [(api.query) = "page"];
+  int32 pageSize = 2 [(api.query) = "page_size"];
+}

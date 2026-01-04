@@ -67,6 +67,7 @@ func (s CommonServerSuite) Options() []server.Option {
 		}),
 		server.WithSuite(tracing.NewServerSuite()),
 		server.WithTracer(prometheus.NewServerTracer("", "", prometheus.WithDisableServer(true), prometheus.WithRegistry(mtl.Registry))),
+		server.WithMiddleware(LoggingMiddleware()),
 	)
 
 	return opts

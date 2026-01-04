@@ -4,12 +4,11 @@ import (
 	"context"
 	"fmt"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/checkout"
-	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/common"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/rpc"
 	facadeutils "github.com/cloudwego/biz-demo/gomall/app/facade/utils"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/cart"
 	checkout2 "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/checkout"
-	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/payment"
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/common/utils"
@@ -26,7 +25,7 @@ func NewCheckoutService(ctx context.Context, c *app.RequestContext) *CheckoutSer
 }
 
 func (s *CheckoutService) Checkout(req *checkout.CheckoutReq) (map[string]any, error) {
-	var items []map[string]string
+	var items []map[string]any
 	userId := facadeutils.GetUserIdFromCtx(s.ctx)
 	carts, err := rpc.CartClient.GetCart(s.ctx, &cart.GetCartReq{UserId: userId})
 	if err != nil {
@@ -42,10 +41,10 @@ func (s *CheckoutService) Checkout(req *checkout.CheckoutReq) (map[string]any, e
 			continue
 		}
 		p := productResp.Product
-		items = append(items, map[string]string{
-			"Name":    p.Name,
+		items = append(items, map[string]any{
+			"Title":   p.Title,
 			"Price":   fmt.Sprintf("%.2f", p.Price),
-			"Picture": p.Picture,
+			"Picture": p.Images,
 			"Qty":     strconv.Itoa(int(v.Quantity)),
 		})
 		total += float32(v.Quantity) * p.Price
@@ -60,31 +59,20 @@ func (s *CheckoutService) Checkout(req *checkout.CheckoutReq) (map[string]any, e
 
 func (s *CheckoutService) CheckoutWaiting(req *checkout.CheckoutReq) (map[string]any, error) {
 	userId := facadeutils.GetUserIdFromCtx(s.ctx)
+	zipCode, _ := strconv.Atoi(req.Zipcode)
 	checkoutResp, err := rpc.CheckoutClient.Checkout(s.ctx, &checkout2.CheckoutReq{
-		UserId:    userId,
-		Firstname: req.Firstname,
-		Lastname:  req.Lastname,
-		Email:     req.Email,
-		Address: &checkout2.Address{
-			Country: req.Country, State: req.Province, City: req.City, StreetAddress: req.Street, ZipCode: req.Zipcode,
-		},
-		CreditCard: &payment.CreditCardInfo{
-			CreditCardNumber:          req.CardNum,
-			CreditCardCvv:             req.Cvv,
-			CreditCardExpirationMonth: req.ExpirationMonth,
-			CreditCardExpirationYear:  req.ExpirationYear,
+		UserId: userId,
+		Name:   req.Name,
+		Email:  req.Email,
+		Address: &order.Address{
+			Street: req.Street, Province: req.Province, City: req.City, District: req.District, ZipCode: int32(zipCode),
 		},
 	})
 	if err != nil {
 		return nil, err
 	}
 	return utils.H{
-		"title":          "checkoutwaiting",
-		"order_id":       checkoutResp.OrderId,
-		"transaction_id": checkoutResp.TransactionId,
+		"title": "checkoutwaiting",
+		"url":   checkoutResp.Url,
 	}, nil
-}
-
-func (s *CheckoutService) CheckoutResult(req *common.Empty) (map[string]any, error) {
-	return utils.H{}, nil
 }

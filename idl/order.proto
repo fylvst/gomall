@@ -3,20 +3,23 @@ syntax = "proto3";
 package order;
 
 import "cart.proto";
+import "payment.proto";
 
 option go_package = "order";
 
 service OrderService {
   rpc PlaceOrder(PlaceOrderReq) returns (PlaceOrderResp) {}
   rpc ListOrder(ListOrderReq) returns (ListOrderResp) {}
-  rpc MarkOrderPaid(MarkOrderPaidReq) returns (MarkOrderPaidResp) {}
+  rpc MarkOrderPaid(OrderPaidReq) returns (OrderPaidResp) {}
+  rpc GetOrderByCheckoutId(GetOrderReq) returns (GetOrderResp) {}
+  rpc GetOrderById(GetOrderByIdReq) returns (GetOrderByIdResp) {}
 }
 
 message Address {
-  string street_address = 1;
-  string city = 2;
-  string state = 3;
-  string country = 4;
+  string street = 1;
+  string district = 2;
+  string city = 3;
+  string province = 4;
   int32 zip_code = 5;
 }
 
@@ -26,7 +29,8 @@ message PlaceOrderReq {
 
   Address address = 3;
   string email = 4;
-  repeated OrderItem order_items = 5;
+  string checkout_id = 5;
+  repeated OrderItem order_items = 6;
 }
 
 message OrderItem {
@@ -44,6 +48,8 @@ message PlaceOrderResp {
 
 message ListOrderReq {
   uint32 user_id = 1;
+  int32 page = 2;
+  int32 pageSize = 3;
 }
 
 message Order {
@@ -53,16 +59,40 @@ message Order {
   string user_currency = 4;
   Address address = 5;
   string email = 6;
-  int32 created_at = 7;
+  string state = 7;
+  int32 created_at = 8;
 }
 
 message ListOrderResp {
   repeated Order orders = 1;
+  int64 total = 2;
 }
 
-message MarkOrderPaidReq {
-  uint32 user_id = 1;
-  string order_id = 2;
+message OrderPaidReq {
+  string checkout_id = 1;
+  string trade_no = 2;
 }
 
-message MarkOrderPaidResp {}
+message OrderPaidResp {}
+
+message CancelOrderReq {
+  string checkout_id = 1;
+}
+
+message CancelOrderResp {}
+
+message GetOrderReq {
+  string checkout_id = 1;
+}
+
+message GetOrderResp {
+  Order order = 1;
+}
+
+message GetOrderByIdReq {
+  string order_id = 1;
+}
+
+message GetOrderByIdResp {
+  Order order = 1;
+}

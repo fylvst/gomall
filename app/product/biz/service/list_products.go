@@ -16,10 +16,10 @@ package service
 
 import (
 	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
 	"github.com/cloudwego/kitex/pkg/klog"
 
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
-	"github.com/cloudwego/biz-demo/gomall/app/product/biz/model"
 	product "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 )
 
@@ -34,15 +34,28 @@ func NewListProductsService(ctx context.Context) *ListProductsService {
 func (s *ListProductsService) Run(req *product.ListProductsReq) (resp *product.ListProductsResp, err error) {
 	// Finish your business logic.
 	klog.Infof("ListProductService Req:%+v", req)
-	c, err := model.GetProductsByCategoryName(mysql.DB, s.ctx, req.CategoryName)
+	c, total, err := dal.GetProductsByCategoryName(mysql.DB, s.ctx, req.CategoryName, int(req.Page), int(req.PageSize))
 	if err != nil {
 		return nil, err
 	}
-	resp = &product.ListProductsResp{}
-	for _, v1 := range c {
-		for _, v := range v1.Products {
-			resp.Products = append(resp.Products, &product.Product{Id: uint32(v.ID), Name: v.Name, Description: v.Description, Picture: v.Picture, Price: v.Price})
+	resp = &product.ListProductsResp{Total: total}
+	for _, v := range c {
+		shop, err := dal.GetShopById(mysql.DB, s.ctx, v.ShopId)
+		if err != nil {
+			return nil, err
 		}
+		p := &product.Product{
+			Id:          uint32(v.ID),
+			Title:       v.Title,
+			Description: v.Description,
+			ShopName:    shop.Name,
+			Brand:       v.Brand,
+			Images:      v.Images,
+			Price:       v.Price,
+			Procity:     v.Procity,
+			RealSales:   int32(v.RealSales),
+		}
+		resp.Products = append(resp.Products, p)
 	}
 
 	return resp, nil

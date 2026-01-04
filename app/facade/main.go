@@ -4,10 +4,12 @@ package main
 
 import (
 	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/conf"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/mtl"
+	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/pay"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/rpc"
-	"github.com/cloudwego/biz-demo/gomall/app/facade/middleware"
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/middlewares/server/recovery"
 	"github.com/cloudwego/hertz/pkg/app/server"
@@ -28,8 +30,11 @@ import (
 func main() {
 	_ = godotenv.Load()
 
+	config_contract.InitConf("../../common/config-contract/conf.yaml")
 	mtl.InitMtl()
 	rpc.InitClient()
+	dal.Init()
+	pay.Init()
 	address := conf.GetConf().Hertz.Address
 
 	p := hertzotelprovider.NewOpenTelemetryProvider(
@@ -64,6 +69,14 @@ func registerMiddleware(h *server.Hertz) {
 		pprof.Register(h)
 	}
 
+	// 首先注册CORS中间件，确保跨域请求能够被处理
+	h.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{"http://localhost:5173"}, // 明确指定前端地址
+		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
+		AllowCredentials: true, // 如果前端需要带 cookie 或 auth 头
+	}))
+
 	store, err := redis.NewStore(100, "tcp", conf.GetConf().Redis.Address, "", []byte(os.Getenv("SESSION_SECRET")))
 	if err != nil {
 		panic(err)
@@ -83,8 +96,5 @@ func registerMiddleware(h *server.Hertz) {
 		}
 		h.Use(recovery.Recovery())
 		h.OnShutdown = append(h.OnShutdown, mtl.Hooks...)
-
-		h.Use(cors.Default())
-		middleware.RegisterMiddleware(h)
 	}
 }

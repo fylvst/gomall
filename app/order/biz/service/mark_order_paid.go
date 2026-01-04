@@ -17,37 +17,41 @@ package service
 import (
 	"context"
 	"fmt"
-
 	"github.com/cloudwego/biz-demo/gomall/app/order/biz/dal/mysql"
 	"github.com/cloudwego/biz-demo/gomall/app/order/biz/model"
+	"github.com/cloudwego/biz-demo/gomall/app/order/conf"
+	"github.com/cloudwego/biz-demo/gomall/app/order/infra/mq/producer"
 	order "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
 	"github.com/cloudwego/kitex/pkg/klog"
 )
 
 type MarkOrderPaidService struct {
-	ctx context.Context
+	ctx           context.Context
+	kafkaProducer *producer.OrderProducer
 } // NewMarkOrderPaidService new MarkOrderPaidService
 func NewMarkOrderPaidService(ctx context.Context) *MarkOrderPaidService {
-	return &MarkOrderPaidService{ctx: ctx}
+	return &MarkOrderPaidService{ctx: ctx, kafkaProducer: producer.NewOrderProducer(conf.GetConf().Kafka.Brokers)}
 }
 
 // Run create note info
-func (s *MarkOrderPaidService) Run(req *order.MarkOrderPaidReq) (resp *order.MarkOrderPaidResp, err error) {
+func (s *MarkOrderPaidService) Run(req *order.OrderPaidReq) (resp *order.OrderPaidResp, err error) {
 	// Finish your business logic.
-	if req.UserId == 0 || req.OrderId == "" {
-		err = fmt.Errorf("user_id or order_id can not be empty")
+	if req.TradeNo == "" || req.CheckoutId == "" {
+		err = fmt.Errorf("trade_no or checkout_id can not be empty")
 		return
 	}
-	_, err = model.GetOrder(mysql.DB, s.ctx, req.UserId, req.OrderId)
+	o, err := model.GetOrderByCheckoutId(mysql.DB, s.ctx, req.CheckoutId)
+	if o.OrderState == model.OrderStateCanceled {
+		err = fmt.Errorf("order has been canceled")
+		return
+	}
+	err = model.OrderPaid(mysql.DB, s.ctx, req.CheckoutId, req.TradeNo)
+
 	if err != nil {
-		klog.Errorf("model.ListOrder.err:%v", err)
+		klog.Errorf("update order failed:%v", err)
 		return nil, err
 	}
-	err = model.UpdateOrderState(mysql.DB, s.ctx, req.UserId, req.OrderId, model.OrderStatePaid)
-	if err != nil {
-		klog.Errorf("model.ListOrder.err:%v", err)
-		return nil, err
-	}
-	resp = &order.MarkOrderPaidResp{}
+
+	resp = &order.OrderPaidResp{}
 	return
 }

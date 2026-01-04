@@ -12,14 +12,44 @@ message ProductReq {
 }
 
 message SearchProductsReq {
-  string q = 1 [(api.query) = "q"];
+  int32 page = 1 [(api.query) = "page"];
+  int32 pageSize = 2 [(api.query) = "page_size"];
+  string q = 3 [(api.query) = "q"];
+}
+message ListProductsReq{
+  int32 page = 1 [(api.query) = "page"];
+  int32 pageSize = 2 [(api.query) = "page_size"];
+  string category = 3 [(api.query) = "category"];
+}
+
+message AddProductReq {
+  string title = 1 [(api.form) = "title"];
+  string description = 2 [(api.form) = "description"];
+  string brand = 3 [(api.form) = "brand"];
+  repeated string images = 4 [(api.form) = "images"];
+  float price = 5 [(api.form) = "price"];
+  float rating = 6 [(api.form) = "rating"];
+  int32 reviewCount = 7 [(api.form) = "reviewCount"];
+  string topReview = 8 [(api.form) = "topReview"];
+  repeated string features = 9 [(api.form) = "features"];
+  repeated string categories = 10 [(api.form) = "categories"];
+}
+
+message AddProductResp {
+  string id = 1;
 }
 
 service ProductService {
   rpc GetProduct(ProductReq) returns (common.Empty) {
     option (api.get) = "/product";
   }
-  rpc SearchProducs(SearchProductsReq) returns (common.Empty) {
+  rpc SearchProducts(SearchProductsReq) returns (common.Empty) {
     option (api.get) = "/search";
+  }
+  rpc ListProducts(ListProductsReq) returns  (common.Empty) {
+    option (api.get) = "/list";
+  }
+  rpc AddProducts(AddProductReq) returns (AddProductResp) {
+    option (api.post) = "/add";
   }
 }

@@ -4,8 +4,9 @@ package order
 
 import (
 	"context"
+	"fmt"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model"
-	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/common"
+	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/order"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/service"
 	"github.com/cloudwego/hertz/pkg/app"
 )
@@ -14,7 +15,7 @@ import (
 // @router /api/v1/orders [GET]
 func ListOrders(ctx context.Context, c *app.RequestContext) {
 	var err error
-	var req common.Empty
+	var req order.ListOrderReq
 	err = c.BindAndValidate(&req)
 	if err != nil {
 		model.SendResponse(c, err.Error(), nil)
@@ -28,4 +29,34 @@ func ListOrders(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	model.SendResponse(c, "", orders)
+}
+
+func GetOrderByCheckoutId(ctx context.Context, c *app.RequestContext) {
+	var err error
+	checkoutId := c.Query("checkout_id")
+	if checkoutId == "" {
+		model.SendResponse(c, fmt.Errorf("checkout_id is required").Error(), nil)
+		return
+	}
+	order, err := service.NewOrderService(ctx, c).GetOrderByCheckoutId(checkoutId)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	model.SendResponse(c, "", order)
+}
+
+func GetOrderById(ctx context.Context, c *app.RequestContext) {
+	var err error
+	id := c.Param("id")
+	if id == "" {
+		model.SendResponse(c, fmt.Errorf("order_id is required").Error(), nil)
+		return
+	}
+	order, err := service.NewOrderService(ctx, c).GetOrderById(id)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	model.SendResponse(c, "", order)
 }

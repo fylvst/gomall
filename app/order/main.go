@@ -15,8 +15,16 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"github.com/cloudwego/biz-demo/gomall/app/order/biz/dal/mysql"
+	"github.com/cloudwego/biz-demo/gomall/app/order/infra/mq/consumer"
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"net"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/cloudwego/biz-demo/gomall/common/serversuite"
 	"gopkg.in/natefinch/lumberjack.v2"
@@ -44,15 +52,33 @@ func main() {
 	})
 	mtl.InitTracing(serviceName)
 	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
+	config_contract.InitConf("../../common/config-contract/conf.yaml")
 	dal.Init()
 	opts := kitexInit()
 
-	svr := orderservice.NewServer(new(OrderServiceImpl), opts...)
+	fmt.Printf("group id:%s\n", config_contract.GetConf().Kafka.Consumer.OrderGroupId)
+	//初始化kafka消费者
+	orderConsumer := consumer.NewOrderConsumer(conf.GetConf().Kafka.Brokers,
+		config_contract.GetConf().Kafka.Consumer.OrderGroupId,
+		[]string{
+			config_contract.GetConf().Kafka.Topic.OrderCreate,
+			config_contract.GetConf().Kafka.Topic.OrderPaid,
+			config_contract.GetConf().Kafka.Topic.OrderCancel}, mysql.DB)
+	ctx, cancel := context.WithCancel(context.Background())
+	go orderConsumer.Start(ctx)
 
+	svr := orderservice.NewServer(new(OrderServiceImpl), opts...)
 	err := svr.Run()
 	if err != nil {
 		klog.Error(err.Error())
 	}
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	cancel()
+	orderConsumer.Close()
+	klog.Infof("order service exit")
 }
 
 func kitexInit() (opts []server.Option) {

@@ -27,12 +27,44 @@ func (p *ProductService) GetProduct(req *product2.ProductReq) (*product.Product,
 	return res.Product, nil
 }
 
-func (p *ProductService) SearchProducts(req *product2.SearchProductsReq) ([]*product.Product, error) {
+func (p *ProductService) SearchProducts(req *product2.SearchProductsReq) ([]*product.SearchedProduct, int64, error) {
 	resp, err := rpc.ProductClient.SearchProducts(p.ctx, &product.SearchProductsReq{
-		Query: req.Q,
+		Page:     req.Page,
+		PageSize: req.PageSize,
+		Query:    req.Q,
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return resp.Results, nil
+	return resp.Results, resp.Total, nil
+}
+
+func (p *ProductService) CreateProduct(req *product2.AddProductReq) (string, error) {
+	resp, err := rpc.ProductClient.Add(p.ctx, &product.AddProductReq{
+		Title:       req.Title,
+		Description: req.Description,
+		Brand:       req.Brand,
+		Images:      req.Images,
+		Price:       req.Price,
+		Rating:      req.Rating,
+		ReviewCount: req.ReviewCount,
+		TopReview:   req.TopReview,
+		Features:    req.Features,
+		Categories:  req.Categories,
+	})
+	if err != nil {
+		return "", err
+	}
+	return resp.ProductId, nil
+}
+
+func (p *ProductService) ListProducts(req *product2.ListProductsReq) ([]*product.Product, int64, error) {
+	resp, err := rpc.ProductClient.ListProducts(p.ctx, &product.ListProductsReq{
+		Page:         req.Page,
+		PageSize:     req.PageSize,
+		CategoryName: req.Category})
+	if err != nil {
+		return nil, 0, err
+	}
+	return resp.Products, resp.Total, nil
 }

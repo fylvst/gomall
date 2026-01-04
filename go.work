@@ -5,14 +5,13 @@ use (
 	./app/checkout
 	./app/email
 	./app/facade
-	./app/frontend
 	./app/order
 	./app/payment
 	./app/product
-	./app/test
 	./app/user
 	./common
 	rpc_gen
+	app/stock
 )
 
 replace github.com/apache/thrift => github.com/apache/thrift v0.13.0

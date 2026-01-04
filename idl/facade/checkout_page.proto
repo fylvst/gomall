@@ -9,18 +9,12 @@ option go_package = "/facade/checkout";
 
 message CheckoutReq {
   string email = 1 [(api.form) = "email"];
-  string firstname = 2 [(api.form) = "firstname"];
-  string lastname = 3 [(api.form) = "lastname"];
-  string street = 4 [(api.form) = "street"];
-  string zipcode = 5 [(api.form) = "zipcode"];
-  string province = 6 [(api.form) = "province"];
-  string country = 7 [(api.form) = "country"];
-  string city = 8 [(api.form) = "city"];
-  string card_num = 9 [(api.form) = "cardNum"];
-  int32 expiration_month = 10 [(api.form) = "expirationMonth"];
-  int32 expiration_year = 11 [(api.form) = "expirationYear"];
-  int32 cvv = 12 [(api.form) = "cvv"];
-  string payment = 13 [(api.form) = "payment"];
+  string name = 2 [(api.form) = "name"];
+  string street = 3 [(api.form) = "street"];
+  string zipcode = 4 [(api.form) = "zipcode"];
+  string province = 5 [(api.form) = "province"];
+  string city = 6 [(api.form) = "city"];
+  string district = 7 [(api.form) = "district"];
 }
 
 service CheckoutService {

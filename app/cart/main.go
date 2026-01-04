@@ -15,8 +15,15 @@
 package main
 
 import (
+	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/cart/infra/mq"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"net"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/cloudwego/biz-demo/gomall/app/cart/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/cart/conf"
@@ -45,8 +52,16 @@ func main() {
 	mtl.InitTracing(serviceName)
 	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
 	rpc.InitClient()
+	config_contract.InitConf("../../common/config-contract/conf.yaml")
 	dal.Init()
 	opts := kitexInit()
+
+	//初始化kafka消费者
+	cartConsumer := mq.NewCartConsumer(conf.GetConf().Kafka.Brokers, config_contract.GetConf().Kafka.Consumer.CartGroupId, []string{
+		config_contract.GetConf().Kafka.Topic.EmptyCart,
+	}, mysql.DB)
+	ctx, cancel := context.WithCancel(context.Background())
+	go cartConsumer.Start(ctx)
 
 	svr := cartservice.NewServer(new(CartServiceImpl), opts...)
 
@@ -54,6 +69,13 @@ func main() {
 	if err != nil {
 		klog.Error(err.Error())
 	}
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	cancel()
+	cartConsumer.Close()
+	klog.Infof("cart service exit")
 }
 
 func kitexInit() (opts []server.Option) {

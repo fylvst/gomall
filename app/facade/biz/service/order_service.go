@@ -2,8 +2,9 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model"
-	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/common"
+	order1 "github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/order"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/rpc"
 	facadeutils "github.com/cloudwego/biz-demo/gomall/app/facade/utils"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
@@ -22,9 +23,9 @@ func NewOrderService(ctx context.Context, c *app.RequestContext) *OrderService {
 	return &OrderService{ctx, c}
 }
 
-func (s *OrderService) ListOrder(req *common.Empty) (map[string]any, error) {
+func (s *OrderService) ListOrder(req *order1.ListOrderReq) (map[string]any, error) {
 	userId := facadeutils.GetUserIdFromCtx(s.ctx)
-	resp, err := rpc.OrderClient.ListOrder(s.ctx, &order.ListOrderReq{UserId: userId})
+	resp, err := rpc.OrderClient.ListOrder(s.ctx, &order.ListOrderReq{UserId: userId, Page: req.Page, PageSize: req.PageSize})
 	if err != nil {
 		return nil, err
 	}
@@ -50,23 +51,24 @@ func (s *OrderService) ListOrder(req *common.Empty) (map[string]any, error) {
 			}
 			product := productResp.Product
 			items = append(items, model.OrderItem{
-				ProductId:   productId,
-				ProductName: product.Name,
-				Picture:     product.Picture,
-				Qty:         uint32(item.Item.Quantity),
-				Cost:        item.Cost,
+				ProductId:    productId,
+				ProductTitle: product.Title,
+				Images:       product.Images,
+				Qty:          uint32(item.Item.Quantity),
+				Cost:         item.Cost,
 			})
 		}
 		timeObj := time.Unix(int64(o.CreatedAt), 0)
 		order := &model.Order{
 			Consignee: model.Consignee{
-				Email:         o.Email,
-				StreetAddress: o.Address.StreetAddress,
-				City:          o.Address.City,
-				State:         o.Address.State,
-				Country:       o.Address.Country,
-				ZipCode:       o.Address.ZipCode,
+				Email:    o.Email,
+				Street:   o.Address.Street,
+				City:     o.Address.City,
+				District: o.Address.District,
+				Province: o.Address.Province,
+				ZipCode:  o.Address.ZipCode,
 			},
+			OrderState:  o.State,
 			OrderId:     o.OrderId,
 			CreatedDate: timeObj.Format("2006-01-02 15:04:05"),
 			Items:       items,
@@ -77,5 +79,30 @@ func (s *OrderService) ListOrder(req *common.Empty) (map[string]any, error) {
 	return utils.H{
 		"title":  "order",
 		"orders": orders,
+		"total":  resp.Total,
 	}, nil
+}
+
+func (s *OrderService) GetOrderByCheckoutId(checkoutId string) (*order.Order, error) {
+	userId := facadeutils.GetUserIdFromCtx(s.ctx)
+	resp, err := rpc.OrderClient.GetOrderByCheckoutId(s.ctx, &order.GetOrderReq{CheckoutId: checkoutId})
+	if err != nil {
+		return nil, err
+	}
+	if resp.Order.UserId != userId {
+		return nil, fmt.Errorf("Authentication information error")
+	}
+	return resp.Order, nil
+}
+
+func (s *OrderService) GetOrderById(id string) (*order.Order, error) {
+	userId := facadeutils.GetUserIdFromCtx(s.ctx)
+	resp, err := rpc.OrderClient.GetOrderById(s.ctx, &order.GetOrderByIdReq{OrderId: id})
+	if err != nil {
+		return nil, err
+	}
+	if resp.Order.UserId != userId {
+		return nil, fmt.Errorf("Authentication information error")
+	}
+	return resp.Order, nil
 }

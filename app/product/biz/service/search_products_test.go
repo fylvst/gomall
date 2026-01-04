@@ -24,7 +24,7 @@ func TestSearchProducts_Run(t *testing.T) {
 	// // init req and assert value
 
 	// req := &product.SearchProductsReq{}
-	// resp, err := s.Run(req)
+	// resp, err := s.GetByCheckoutId(req)
 	// if err != nil {
 	// 	t.Errorf("unexpected error: %v", err)
 	// }

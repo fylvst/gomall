@@ -17,7 +17,6 @@ package service
 import (
 	"context"
 	"fmt"
-
 	"github.com/cloudwego/biz-demo/gomall/app/order/biz/dal/mysql"
 	"github.com/cloudwego/biz-demo/gomall/app/order/biz/model"
 	order "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
@@ -40,24 +39,29 @@ func (s *PlaceOrderService) Run(req *order.PlaceOrderReq) (resp *order.PlaceOrde
 		return
 	}
 
+	orderIdStr := ""
+	amount := float32(0)
 	err = mysql.DB.Transaction(func(tx *gorm.DB) error {
 		orderId, _ := uuid.NewUUID()
+		orderIdStr = orderId.String()
 
 		o := &model.Order{
-			OrderId:      orderId.String(),
+			OrderId:      orderIdStr,
 			OrderState:   model.OrderStatePlaced,
 			UserId:       req.UserId,
 			UserCurrency: req.UserCurrency,
+			CheckoutId:   req.CheckoutId,
 			Consignee: model.Consignee{
 				Email: req.Email,
 			},
 		}
 		if req.Address != nil {
 			a := req.Address
-			o.Consignee.Country = a.Country
-			o.Consignee.State = a.State
+			o.Consignee.Street = a.Street
+			o.Consignee.District = a.District
 			o.Consignee.City = a.City
-			o.Consignee.StreetAddress = a.StreetAddress
+			o.Consignee.Province = a.Province
+			o.Consignee.ZipCode = a.ZipCode
 		}
 		if err := tx.Create(o).Error; err != nil {
 			return err
@@ -71,18 +75,18 @@ func (s *PlaceOrderService) Run(req *order.PlaceOrderReq) (resp *order.PlaceOrde
 				Quantity:     v.Item.Quantity,
 				Cost:         v.Cost,
 			})
+			amount += v.Cost
 		}
 		if err := tx.Create(&itemList).Error; err != nil {
 			return err
 		}
 		resp = &order.PlaceOrderResp{
 			Order: &order.OrderResult{
-				OrderId: orderId.String(),
+				OrderId: orderIdStr,
 			},
 		}
 
 		return nil
 	})
-
 	return
 }

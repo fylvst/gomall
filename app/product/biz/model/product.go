@@ -1,106 +1,69 @@
-// Copyright 2024 CloudWeGo Authors
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
 package model
 
 import (
-	"context"
+	"database/sql/driver"
 	"encoding/json"
-	"fmt"
-	"time"
-
-	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 type Product struct {
 	Base
-	Name        string     `json:"name"`
-	Description string     `json:"description"`
-	Picture     string     `json:"picture"`
-	Price       float32    `json:"price"`
-	Categories  []Category `json:"categories" gorm:"many2many:product_category"`
+	ItemId      string    `json:"item_id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	ShopId      int       `json:"shop_id"`
+	Brand       string    `json:"brand"`
+	Images      JSONSlice `json:"images" gorm:"type:json"`
+	Price       float32   `json:"price"`
+	Procity     string    `json:"procity"`
+	RealSales   int       `json:"real_sales"`
+	Rating      float32   `json:"rating"`
+	ReviewCount int       `json:"review_count"`
+	TopReview   string    `json:"top_review"`
+	Features    JSONSlice `json:"features" gorm:"type:json"`
+	Tags        JSONSlice `json:"tags" gorm:"type:json"`
 }
 
 func (p Product) TableName() string {
 	return "product"
 }
 
-type ProductQuery struct {
-	ctx context.Context
-	db  *gorm.DB
+func (p *Product) String() string {
+	res, _ := json.Marshal(p)
+	return string(res)
 }
 
-func (p ProductQuery) GetById(productId int) (product Product, err error) {
-	err = p.db.WithContext(p.ctx).Model(&Product{}).Where(&Product{Base: Base{ID: productId}}).First(&product).Error
-	return
-}
+// JSONSlice 自定义类型，处理字符串切片到JSON的序列化
+type JSONSlice []string
 
-func NewProductQuery(ctx context.Context, db *gorm.DB) ProductQuery {
-	return ProductQuery{ctx: ctx, db: db}
-}
-
-type CachedProductQuery struct {
-	productQuery ProductQuery
-	cacheClient  *redis.Client
-	prefix       string
-}
-
-func (c CachedProductQuery) GetById(productId int) (product Product, err error) {
-	cacheKey := fmt.Sprintf("%s_%s_%d", c.prefix, "product_by_id", productId)
-	cachedResult := c.cacheClient.Get(c.productQuery.ctx, cacheKey)
-
-	err = func() error {
-		err1 := cachedResult.Err()
-		if err1 != nil {
-			return err1
-		}
-		cachedResultByte, err2 := cachedResult.Bytes()
-		if err2 != nil {
-			return err2
-		}
-		err3 := json.Unmarshal(cachedResultByte, &product)
-		if err3 != nil {
-			return err3
-		}
+// Scan 实现 sql.Scanner 接口
+func (j *JSONSlice) Scan(value interface{}) error {
+	if value == nil {
+		*j = JSONSlice{}
 		return nil
-	}()
-	if err != nil {
-		product, err = c.productQuery.GetById(productId)
-		if err != nil {
-			return Product{}, err
-		}
-		encoded, err := json.Marshal(product)
-		if err != nil {
-			return product, nil
-		}
-		_ = c.cacheClient.Set(c.productQuery.ctx, cacheKey, encoded, time.Hour)
 	}
-	return
+
+	var bytes []byte
+	switch v := value.(type) {
+	case []byte:
+		bytes = v
+	case string:
+		bytes = []byte(v)
+	default:
+		return nil
+	}
+
+	return json.Unmarshal(bytes, j)
 }
 
-func NewCachedProductQuery(pq ProductQuery, cacheClient *redis.Client) CachedProductQuery {
-	return CachedProductQuery{productQuery: pq, cacheClient: cacheClient, prefix: "cloudwego_shop"}
+// Value 实现 driver.Valuer 接口
+func (j JSONSlice) Value() (driver.Value, error) {
+	if j == nil {
+		return "[]", nil
+	}
+	return json.Marshal(j)
 }
 
-func GetProductById(db *gorm.DB, ctx context.Context, productId int) (product Product, err error) {
-	err = db.WithContext(ctx).Model(&Product{}).Where(&Product{Base: Base{ID: productId}}).First(&product).Error
-	return product, err
-}
-
-//todo:elasticsearch实现
-func SearchProduct(db *gorm.DB, ctx context.Context, q string) (product []*Product, err error) {
-	err = db.WithContext(ctx).Model(&Product{}).Find(&product, "name like ? or description like ?", "%"+q+"%", "%"+q+"%").Error
-	return product, err
+func (j JSONSlice) MarshalJSON() string {
+	res, _ := json.Marshal(j)
+	return string(res)
 }

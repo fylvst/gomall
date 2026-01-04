@@ -36,6 +36,11 @@ type Config struct {
 	MySQL    MySQL    `yaml:"mysql"`
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
+	Kafka    Kafka    `yaml:"kafka"`
+}
+
+type Kafka struct {
+	Brokers []string `yaml:"brokers"`
 }
 
 type MySQL struct {

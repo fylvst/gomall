@@ -5,6 +5,22 @@ import (
 	"net/http"
 )
 
+type AlipayNotifyReq struct {
+	NotifyTime string `form:"notify_time"`
+	NotifyType string `form:"notify_type"`
+	NotifyID   string `form:"notify_id"`
+	SignType   string `form:"sign_type"`
+	Sign       string `form:"sign"`
+
+	TradeNo       string `form:"trade_no"`
+	OutTradeNo    string `form:"out_trade_no"`
+	TradeStatus   string `form:"trade_status"`
+	TotalAmount   string `form:"total_amount"`
+	ReceiptAmount string `form:"receipt_amount"`
+	AppId         string `form:"app_id"`
+	SellerId      string `form:"seller_id"`
+}
+
 type Response struct {
 	Code    int         `json:"code"`
 	Message string      `json:"message"`

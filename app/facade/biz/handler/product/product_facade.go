@@ -33,16 +33,55 @@ func GetProduct(ctx context.Context, c *app.RequestContext) {
 func SearchProducts(ctx context.Context, c *app.RequestContext) {
 	var err error
 	var req product.SearchProductsReq
+	err = c.BindQuery(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+
+	products, total, err := service.NewProductService(ctx, c).SearchProducts(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	model.SendResponse(c, "", map[string]interface{}{
+		"products": products,
+		"total":    total,
+	})
+}
+
+func AddProduct(ctx context.Context, c *app.RequestContext) {
+	var err error
+	var req product.AddProductReq
 	err = c.BindAndValidate(&req)
 	if err != nil {
 		model.SendResponse(c, err.Error(), nil)
 		return
 	}
 
-	products, err := service.NewProductService(ctx, c).SearchProducts(&req)
+	id, err := service.NewProductService(ctx, c).CreateProduct(&req)
 	if err != nil {
 		model.SendResponse(c, err.Error(), nil)
 		return
 	}
-	model.SendResponse(c, "", products)
+	resp := map[string]interface{}{
+		"id": id,
+	}
+	model.SendResponse(c, "", resp)
+}
+
+func ListProducts(ctx context.Context, c *app.RequestContext) {
+	var err error
+	var req product.ListProductsReq
+	err = c.BindAndValidate(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	products, total, err := service.NewProductService(ctx, c).ListProducts(&req)
+	if err != nil {
+		model.SendResponse(c, err.Error(), nil)
+		return
+	}
+	model.SendResponse(c, "", map[string]any{"products": products, "total": total})
 }

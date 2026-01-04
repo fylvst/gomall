@@ -27,7 +27,7 @@ func TestLogin_Run(t *testing.T) {
 	// 	Email:    "1111@qq.com",
 	// 	Password: "123",
 	// }
-	// resp, err := s.Run(req)
+	// resp, err := s.GetByCheckoutId(req)
 	// if err != nil {
 	// 	t.Errorf("unexpected error: %v", err)
 	// }

@@ -15,12 +15,14 @@
 package mq
 
 import (
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/conf"
 	"github.com/nats-io/nats.go"
 )
 
 var (
-	Nc  *nats.Conn
-	err error
+	Nc      *nats.Conn
+	err     error
+	Brokers []string
 )
 
 func Init() {
@@ -28,4 +30,5 @@ func Init() {
 	if err != nil {
 		panic(err)
 	}
+	Brokers = conf.GetConf().Kafka.Brokers
 }

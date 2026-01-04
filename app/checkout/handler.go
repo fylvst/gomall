@@ -26,14 +26,19 @@ type CheckoutServiceImpl struct{}
 
 // PlaceOrder implements the CheckoutServiceImpl interface.
 func (s *CheckoutServiceImpl) PlaceOrder(ctx context.Context, req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
-	resp, err = service.NewCheckoutService(ctx).Run(req)
+	resp, err = service.NewCheckoutService(ctx).AsyncRun(req)
 
 	return resp, err
 }
 
 // Checkout implements the CheckoutServiceImpl interface.
 func (s *CheckoutServiceImpl) Checkout(ctx context.Context, req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
-	resp, err = service.NewCheckoutService(ctx).Run(req)
+	resp, err = service.NewCheckoutService(ctx).AsyncRun(req)
 
+	return resp, err
+}
+
+func (s *CheckoutServiceImpl) HandlePaymentNotification(ctx context.Context, req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
+	resp, err = service.NewHandlePaymentNotificationService(ctx).Run(req)
 	return resp, err
 }

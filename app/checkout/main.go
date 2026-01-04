@@ -15,6 +15,7 @@
 package main
 
 import (
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"net"
 	"strings"
 
@@ -44,6 +45,7 @@ func main() {
 	})
 	mtl.InitTracing(serviceName)
 	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
+	config_contract.InitConf("../../common/config-contract/conf.yaml")
 	rpc.InitClient()
 	mq.Init()
 	opts := kitexInit()

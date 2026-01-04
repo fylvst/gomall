@@ -16,15 +16,6 @@ package service
 
 import (
 	"context"
-	"strconv"
-	"time"
-
-	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal/mysql"
-	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/model"
-	payment "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/payment"
-	"github.com/cloudwego/kitex/pkg/kerrors"
-	creditcard "github.com/durango/go-credit-card"
-	"github.com/google/uuid"
 )
 
 type ChargeService struct {
@@ -34,8 +25,16 @@ func NewChargeService(ctx context.Context) *ChargeService {
 	return &ChargeService{ctx: ctx}
 }
 
-// Run create note info
-func (s *ChargeService) Run(req *payment.ChargeReq) (resp *payment.ChargeResp, err error) {
+// GetByCheckoutId create note info
+/*func (s *ChargeService) GetByCheckoutId(req *payment.ChargeReq) (resp *payment.ChargeResp, err error) {
+	n := rand.Intn(100)
+	if n < 5 {
+		s.kafkaProducer.PublishPaymentFailedEvent(s.ctx, &mq.PaymentFailedEvent{OrderId: req.OrderId, UserId: req.UserId})
+		return nil, fmt.Errorf("payment failed")
+	} else if n < 100 {
+		s.kafkaProducer.PublishPaymentTimeoutEvent(s.ctx, &mq.PaymentTimeoutEvent{OrderId: req.OrderId, UserId: req.UserId})
+		return nil, fmt.Errorf("payment timeout")
+	}
 	card := creditcard.Card{
 		Number: req.CreditCard.CreditCardNumber,
 		Cvv:    strconv.Itoa(int(req.CreditCard.CreditCardCvv)),
@@ -62,6 +61,7 @@ func (s *ChargeService) Run(req *payment.ChargeReq) (resp *payment.ChargeResp, e
 	if err != nil {
 		return nil, err
 	}
-	
+
+	s.kafkaProducer.PublishOrderPaidEvent(s.ctx, &mq.OrderPaidEvent{OrderId: req.OrderId, UserId: req.UserId})
 	return &payment.ChargeResp{TransactionId: transactionId.String()}, nil
-}
+}*/

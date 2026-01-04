@@ -7,6 +7,21 @@ option go_package="/user";
 service UserService {
     rpc Register(RegisterReq) returns (RegisterResp) {}
     rpc Login(LoginReq) returns (LoginResp) {}
+    rpc GetRegion(GetRegionReq) returns (GetRegionResp){}
+}
+
+message Region {
+    uint32 id = 1;
+    string name = 2;
+    string statis_code = 3;
+    string code = 4;
+    string full_name = 5;
+    int32 region_type = 6;
+    int32 sort = 7;
+    uint32 parent_id = 8;
+    int32 is_del = 9;
+    float lat = 10;
+    float lng = 11;
 }
 
 message RegisterReq {
@@ -26,4 +41,12 @@ message LoginReq {
 
 message LoginResp {
     int32 user_id = 1;
+}
+
+message GetRegionReq{
+    int32 region_type = 1;
+    uint32 parent_id = 2;
+}
+message GetRegionResp{
+    repeated Region regions = 1;
 }

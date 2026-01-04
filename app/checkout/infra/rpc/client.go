@@ -15,6 +15,7 @@
 package rpc
 
 import (
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock/stockservice"
 	"sync"
 
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/conf"
@@ -32,6 +33,7 @@ var (
 	ProductClient productcatalogservice.Client
 	PaymentClient paymentservice.Client
 	OrderClient   orderservice.Client
+	StockClient   stockservice.Client
 	once          sync.Once
 	err           error
 	registryAddr  string
@@ -51,6 +53,7 @@ func InitClient() {
 		initProductClient()
 		initPaymentClient()
 		initOrderClient()
+		initStockClient()
 	})
 }
 
@@ -71,5 +74,10 @@ func initPaymentClient() {
 
 func initOrderClient() {
 	OrderClient, err = orderservice.NewClient("order", commonSuite)
+	checkoututils.MustHandleError(err)
+}
+
+func initStockClient() {
+	StockClient, err = stockservice.NewClient("stock", commonSuite)
 	checkoututils.MustHandleError(err)
 }

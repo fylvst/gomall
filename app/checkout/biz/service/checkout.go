@@ -18,32 +18,34 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
-
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq/producer"
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/rpc"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/cart"
 	checkout "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/checkout"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/email"
+	mq1 "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/mq"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/payment"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock"
 	"github.com/cloudwego/kitex/pkg/klog"
+	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
-	"google.golang.org/protobuf/proto"
 )
 
 type CheckoutService struct {
-	ctx context.Context
+	ctx           context.Context
+	kafkaProducer *producer.CheckoutProducer
 } // NewCheckoutService new CheckoutService
 func NewCheckoutService(ctx context.Context) *CheckoutService {
-	return &CheckoutService{ctx: ctx}
+	return &CheckoutService{ctx: ctx, kafkaProducer: producer.NewCheckoutProducer(mq.Brokers)}
 }
 
 /*
-	Run
+	GetByCheckoutId
 
 1. get cart
 2. calculate cart
@@ -53,7 +55,7 @@ func NewCheckoutService(ctx context.Context) *CheckoutService {
 6. change order result
 7. finish
 */
-func (s *CheckoutService) Run(req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
+func (s *CheckoutService) AsyncRun(req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
 	// Finish your business logic.
 	// Idempotent
 	// get cart
@@ -89,12 +91,135 @@ func (s *CheckoutService) Run(req *checkout.CheckoutReq) (resp *checkout.Checkou
 			Cost: cost,
 		})
 	}
+	//prededuct stock
+	checkoutId, _ := uuid.NewUUID()
+	for index, item := range oi {
+		_, err := rpc.StockClient.DecrStock(s.ctx, &stock.PreDeductStockReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), CheckoutId: checkoutId.String()})
+		if err != nil {
+			err = fmt.Errorf("Charge.err:%v", err)
+			for i := 0; i < index; i++ {
+				rpc.StockClient.IncrStock(s.ctx, &stock.RollbackStockReq{ProductId: oi[i].Item.ProductId, StockNum: int64(oi[i].Item.Quantity), CheckoutId: checkoutId.String()})
+			}
+			return nil, err
+		}
+	}
+
+	// async create order
+	orderEvent := &mq1.OrderCreateEvent{
+		UserId:       req.UserId,
+		UserCurrency: "USD",
+		OrderItems:   oi,
+		Email:        req.Email,
+		CheckoutId:   checkoutId.String(),
+	}
+	if req.Address != nil {
+		addr := req.Address
+		orderEvent.Address = &order.Address{
+			Street:   addr.Street,
+			City:     addr.City,
+			District: addr.District,
+			Province: addr.Province,
+			ZipCode:  addr.ZipCode,
+		}
+	}
+	err = s.kafkaProducer.PublishOrderCreateEvent(s.ctx, orderEvent)
+	if err != nil {
+		err = fmt.Errorf("PlaceOrder.err:%v", err)
+		return
+	}
+
+	//payment
+	paymentResp, err := rpc.PaymentClient.Charge(s.ctx, &payment.ChargeReq{UserId: req.UserId,
+		CheckoutId: checkoutId.String(),
+		Amount:     total,
+		Subject:    fmt.Sprintf("%s共%d件商品", checkoutId, len(oi))})
+	if err != nil || paymentResp.State != "pending" {
+		err = fmt.Errorf("payment failed:%v", err)
+		return
+	}
+
+	// async empty cart
+	err = s.kafkaProducer.PublishEmptyCartEvent(s.ctx, &mq1.EmptyCartEvent{UserId: req.UserId})
+	if err != nil {
+		err = fmt.Errorf("SendEmptyCartMessage.err:%v", err)
+		return
+	}
+
+	emailReq := email.EmailReq{
+		From:        "from@example.com",
+		To:          req.Email,
+		ContentType: "text/plain",
+		Subject:     "You just created an order in CloudWeGo shop",
+		Content:     "You just created an order in CloudWeGo shop",
+	}
+	data, _ := emailReq.Marshal([]byte{})
+	msg := &nats.Msg{Subject: "email", Data: data, Header: make(nats.Header)}
+
+	// otel inject
+	otel.GetTextMapPropagator().Inject(s.ctx, propagation.HeaderCarrier(msg.Header))
+
+	_ = mq.Nc.PublishMsg(msg)
+
+	resp = &checkout.CheckoutResp{Url: paymentResp.Url}
+	return
+}
+
+/*func (s *CheckoutService) GetByCheckoutId(req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
+	// Finish your business logic.
+	// Idempotent
+	// get cart
+	cartResult, err := rpc.CartClient.GetCart(s.ctx, &cart.GetCartReq{UserId: req.UserId})
+	if err != nil {
+		klog.Error(err)
+		err = fmt.Errorf("GetCart.err:%v", err)
+		return
+	}
+	if cartResult == nil || cartResult.Cart == nil || len(cartResult.Cart.Items) == 0 {
+		err = errors.New("cart is empty")
+		return
+	}
+	var (
+		oi    []*order.OrderItem
+		total float32
+	)
+	for _, cartItem := range cartResult.Cart.Items {
+		productResp, resultErr := rpc.ProductClient.GetProduct(s.ctx, &product.GetProductReq{Id: cartItem.ProductId})
+		if resultErr != nil {
+			klog.Error(resultErr)
+			err = resultErr
+			return
+		}
+		if productResp.Product == nil {
+			continue
+		}
+		p := productResp.Product
+		cost := p.Price * float32(cartItem.Quantity)
+		total += cost
+		oi = append(oi, &order.OrderItem{
+			Item: &cart.CartItem{ProductId: cartItem.ProductId, Quantity: cartItem.Quantity},
+			Cost: cost,
+		})
+	}
+	//prededuct stock
+	freezeId, _ := uuid.NewUUID()
+	for index, item := range oi {
+		_, err := rpc.StockClient.DecrStock(s.ctx, &stock.PreDeductStockReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), FreezeId: freezeId.String()})
+		if err != nil {
+			err = fmt.Errorf("Charge.err:%v", err)
+			for i := 0; i < index; i++ {
+				rpc.StockClient.IncrStock(s.ctx, &stock.RollbackStockReq{ProductId: oi[i].Item.ProductId, StockNum: int64(oi[i].Item.Quantity), FreezeId: freezeId.String()})
+			}
+			return nil, err
+		}
+	}
+
 	// create order
 	orderReq := &order.PlaceOrderReq{
 		UserId:       req.UserId,
 		UserCurrency: "USD",
 		OrderItems:   oi,
 		Email:        req.Email,
+		FreezeId:     freezeId.String(),
 	}
 	if req.Address != nil {
 		addr := req.Address
@@ -113,6 +238,7 @@ func (s *CheckoutService) Run(req *checkout.CheckoutReq) (resp *checkout.Checkou
 		return
 	}
 	klog.Info("orderResult", orderResult)
+
 	// empty cart
 	emptyResult, err := rpc.CartClient.EmptyCart(s.ctx, &cart.EmptyCartReq{UserId: req.UserId})
 	if err != nil {
@@ -139,15 +265,25 @@ func (s *CheckoutService) Run(req *checkout.CheckoutReq) (resp *checkout.Checkou
 	paymentResult, err := rpc.PaymentClient.Charge(s.ctx, payReq)
 	if err != nil {
 		err = fmt.Errorf("Charge.err:%v", err)
-		return
+		//rollback deduct stock
+		for _, item := range oi {
+			rpc.StockClient.IncrStock(s.ctx, &stock.RollbackStockReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), OrderId: orderResult.Order.OrderId})
+		}
+		return nil, err
 	}
-	data, _ := proto.Marshal(&email.EmailReq{
+	//confirm deduct stock
+	for _, item := range oi {
+		rpc.StockClient.ConfirmDeduct(s.ctx, &stock.ConfirmDeductReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), OrderId: orderResult.Order.OrderId})
+	}
+
+	emailReq := email.EmailReq{
 		From:        "from@example.com",
 		To:          req.Email,
 		ContentType: "text/plain",
 		Subject:     "You just created an order in CloudWeGo shop",
 		Content:     "You just created an order in CloudWeGo shop",
-	})
+	}
+	data, _ := emailReq.Marshal([]byte{})
 	msg := &nats.Msg{Subject: "email", Data: data, Header: make(nats.Header)}
 
 	// otel inject
@@ -169,4 +305,4 @@ func (s *CheckoutService) Run(req *checkout.CheckoutReq) (resp *checkout.Checkou
 		TransactionId: paymentResult.TransactionId,
 	}
 	return
-}
+}*/

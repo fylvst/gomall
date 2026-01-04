@@ -37,3 +37,8 @@ func (s *UserServiceImpl) Login(ctx context.Context, req *user.LoginReq) (resp *
 
 	return resp, err
 }
+
+func (s *UserServiceImpl) GetRegion(ctx context.Context, req *user.GetRegionReq) (res *user.GetRegionResp, err error) {
+	resp, err := service.NewRegionService(ctx).Run(req)
+	return resp, err
+}

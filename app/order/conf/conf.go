@@ -36,6 +36,25 @@ type Config struct {
 	MySQL    MySQL    `yaml:"mysql"`
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
+	Kafka    Kafka    `yaml:"kafka"`
+}
+
+type Kafka struct {
+	Brokers []string    `yaml:"brokers"`
+	Topic   TopicConfig `yaml:"topic"`
+}
+
+type TopicConfig struct {
+	OrderCreate    string `yaml:"order_create"`
+	OrderPaid      string `yaml:"order_paid"`
+	OrderCancel    string `yaml:"order_cancel"`
+	EmptyCart      string `yaml:"empty_cart"`
+	PaymentSuccess string `yaml:"payment_success"`
+	PaymentFail    string `yaml:"payment_fail"`
+	PaymentTimeout string `yaml:"payment_timeout"`
+	InventoryLock  string `yaml:"inventory_lock"`
+	ConfirmDeduct  string `yaml:"confirm_deduct"`
+	RollbackDeduct string `yaml:"rollback_deduct"`
 }
 
 type MySQL struct {
