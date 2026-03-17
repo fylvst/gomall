@@ -8,16 +8,15 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/mq"
 	"github.com/cloudwego/kitex/pkg/klog"
 	"github.com/segmentio/kafka-go"
-	"gorm.io/gorm"
 	"time"
 )
 
 type PaymentConsumer struct {
-	readers []*kafka.Reader
-	db      *gorm.DB
+	readers             []*kafka.Reader
+	paymentStateService *service.PaymentStateService
 }
 
-func NewPaymentConsumer(brokers []string, groupId string, topics []string, db *gorm.DB) *PaymentConsumer {
+func NewPaymentConsumer(brokers []string, groupId string, topics []string, paymentStateService *service.PaymentStateService) *PaymentConsumer {
 	readers := make([]*kafka.Reader, 0)
 	for _, topic := range topics {
 		reader := kafka.NewReader(kafka.ReaderConfig{
@@ -31,7 +30,7 @@ func NewPaymentConsumer(brokers []string, groupId string, topics []string, db *g
 		})
 		readers = append(readers, reader)
 	}
-	return &PaymentConsumer{readers: readers, db: db}
+	return &PaymentConsumer{readers: readers, paymentStateService: paymentStateService}
 }
 
 func (p *PaymentConsumer) Start(ctx context.Context) {
@@ -68,7 +67,7 @@ func (p *PaymentConsumer) HandlePaymentSuccess(m *kafka.Message, ctx context.Con
 		klog.Errorf("[kafka] unmarshal message error: %s", err.Error())
 		return err
 	}
-	err := service.NewPaymentState(ctx).PaymentSuccess(evt)
+	err := p.paymentStateService.PaymentSuccess(ctx, evt)
 	if err != nil {
 		klog.Errorf("[kafka] Payment success error: %s", err.Error())
 		return err
@@ -82,7 +81,7 @@ func (p *PaymentConsumer) HandlePaymentFailed(m *kafka.Message, ctx context.Cont
 		klog.Errorf("[kafka] unmarshal message error: %s", err.Error())
 		return err
 	}
-	err := service.NewPaymentState(ctx).PaymentFailed(evt)
+	err := p.paymentStateService.PaymentFailed(ctx, evt)
 	if err != nil {
 		klog.Errorf("[kafka] Payment failed error: %s", err.Error())
 		return err

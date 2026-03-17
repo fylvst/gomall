@@ -9,16 +9,21 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock"
 	"github.com/cloudwego/kitex/pkg/klog"
 	"github.com/segmentio/kafka-go"
-	"gorm.io/gorm"
 	"log"
 	"time"
 )
 
 type StockConsumer struct {
-	readers []*kafka.Reader
+	readers               []*kafka.Reader
+	confirmDeductService  *service.ConfirmDeductService
+	rollbackDeductService *service.RollbackDeductService
 }
 
-func NewStockConsumer(brokers []string, groupId string, topics []string, db *gorm.DB) *StockConsumer {
+func NewStockConsumer(brokers []string,
+	groupId string,
+	topics []string,
+	confirmDeductService *service.ConfirmDeductService,
+	rollbackDeductService *service.RollbackDeductService) *StockConsumer {
 	readers := make([]*kafka.Reader, 0)
 	for _, topic := range topics {
 		reader := kafka.NewReader(kafka.ReaderConfig{
@@ -32,7 +37,7 @@ func NewStockConsumer(brokers []string, groupId string, topics []string, db *gor
 		})
 		readers = append(readers, reader)
 	}
-	return &StockConsumer{readers: readers}
+	return &StockConsumer{readers: readers, confirmDeductService: confirmDeductService, rollbackDeductService: rollbackDeductService}
 }
 
 func (s *StockConsumer) Start(ctx context.Context) {
@@ -49,6 +54,8 @@ func (s *StockConsumer) Start(ctx context.Context) {
 				klog.Infof("kafka read message topic: %s, message: %s", topic, msg.Value)
 
 				switch topic {
+				case config_contract.GetConf().Kafka.Topic.OrderTimeout:
+					s.HandleOrderTimeout(&msg, ctx)
 				case config_contract.GetConf().Kafka.Topic.ConfirmDeduct:
 					s.HandleConfirmStockDeduct(&msg, ctx)
 				case config_contract.GetConf().Kafka.Topic.RollbackDeduct:
@@ -74,7 +81,7 @@ func (s *StockConsumer) HandleConfirmStockDeduct(msg *kafka.Message, ctx context
 		klog.Errorf("kafka unmarshal message error, %v", err)
 		return err
 	}
-	_, err := service.NewConfirmDeductService(ctx).Run(&stock.ConfirmDeductReq{ProductId: evt.ProductId, StockNum: evt.StockNum, CheckoutId: evt.CheckoutId})
+	_, err := s.confirmDeductService.BatchConfirm(ctx, &stock.BatchConfirmDeductReq{ProductItems: evt.ProductItems, OrderId: evt.OrderId})
 	if err != nil {
 		klog.Errorf("kafka confirm deduct stock error, %v", err)
 		return err
@@ -88,10 +95,23 @@ func (s *StockConsumer) HandleRollbackDeduct(msg *kafka.Message, ctx context.Con
 		klog.Errorf("kafka unmarshal message error, %v", err)
 		return err
 	}
-	_, err := service.NewRollbackDeductService(ctx).Run(&stock.RollbackStockReq{ProductId: evt.ProductId, StockNum: evt.StockNum, CheckoutId: evt.CheckoutId})
+	_, err := s.rollbackDeductService.BatchRollbackDeduct(ctx, &stock.BatchRollbackDeductReq{OrderId: evt.OrderId, ProductItems: evt.ProductItems})
 	if err != nil {
 		klog.Errorf("kafka rollback deduct stock error, %v", err)
 		return err
 	}
 	return nil
+}
+
+func (s *StockConsumer) HandleOrderTimeout(msg *kafka.Message, ctx context.Context) {
+	var evt mq.OrderTimeoutEvent
+	if err := json.Unmarshal(msg.Value, &evt); err != nil {
+		klog.Errorf("kafka unmarshal message error, %v", err)
+		return
+	}
+	_, err := s.rollbackDeductService.RollbackDeduct(ctx, &stock.RollbackStockReq{
+		&stock.ProductStockItem{ProductId: evt.ProductId, StockNum: 1}})
+	if err != nil {
+		klog.Errorf("kafka rollback deduct stock error, %v", err)
+	}
 }

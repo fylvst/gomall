@@ -15,8 +15,17 @@
 package service
 
 import (
+	"fmt"
 	"testing"
 )
 
 func TestCheckout_Run(t *testing.T) {
+	f1 := float64(0.1)
+	f2 := float64(0.2)
+	f3 := float64(0.3)
+	if f1+f2 == f3 {
+		fmt.Println("equal")
+	} else {
+		fmt.Println("not equal")
+	}
 }

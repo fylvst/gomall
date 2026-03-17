@@ -1,20 +1,26 @@
 kafka:
   topic:
     order_create: "order-create-topic"
+    order_outbox_cdc: "myapp.checkout.order_outbox"
     order_update: "order-update-topic"
     order_paid: "order-paid-topic"
     order_cancel: "order-cancel-topic"
+    order_created: "order-created-topic"
+    order_timeout: "order-timeout-topic"
     payment_success: "payment-success-topic"
     payment_failed: "payment-failed-topic"
     inventory_lock: "inventory-lock-topic"
     empty_cart: "cart-empty-topic"
     rollback_deduct: "rollback-deduct-topic"
     confirm_deduct: "confirm-deduct-topic"
+    product_event: "product-event-topic"
   consumer:
     order_group_id: "order-service-group"
     payment_group_id: "payment-service-group"
     inventory_group_id: "inventory-service-group"
     cart_group_id: "cart-service-group"
+    product_group_id: "product-service-group"
+    checkout_group_id: "checkout-service-group"
 
 alipay:
   app_id: 9021000158677064

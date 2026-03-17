@@ -13,7 +13,9 @@ import (
 type Client interface {
 	GetStock(ctx context.Context, Req *stock.GetStockReq, callOptions ...callopt.Option) (r *stock.GetStockResp, err error)
 	DecrStock(ctx context.Context, Req *stock.PreDeductStockReq, callOptions ...callopt.Option) (r *stock.PreDeductStockResp, err error)
+	BatchDecrStock(ctx context.Context, Req *stock.BatchPreDeductStockReq, callOptions ...callopt.Option) (r *stock.BatchPreDeductStockResp, err error)
 	ConfirmDeduct(ctx context.Context, Req *stock.ConfirmDeductReq, callOptions ...callopt.Option) (r *stock.ConfirmDeductResp, err error)
+	BatchConfirmDeduct(ctx context.Context, Req *stock.BatchConfirmDeductReq, callOptions ...callopt.Option) (r *stock.BatchConfirmDeductResp, err error)
 	IncrStock(ctx context.Context, Req *stock.RollbackStockReq, callOptions ...callopt.Option) (r *stock.RollbackStockResp, err error)
 }
 
@@ -56,9 +58,19 @@ func (p *kStockServiceClient) DecrStock(ctx context.Context, Req *stock.PreDeduc
 	return p.kClient.DecrStock(ctx, Req)
 }
 
+func (p *kStockServiceClient) BatchDecrStock(ctx context.Context, Req *stock.BatchPreDeductStockReq, callOptions ...callopt.Option) (r *stock.BatchPreDeductStockResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.BatchDecrStock(ctx, Req)
+}
+
 func (p *kStockServiceClient) ConfirmDeduct(ctx context.Context, Req *stock.ConfirmDeductReq, callOptions ...callopt.Option) (r *stock.ConfirmDeductResp, err error) {
 	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
 	return p.kClient.ConfirmDeduct(ctx, Req)
+}
+
+func (p *kStockServiceClient) BatchConfirmDeduct(ctx context.Context, Req *stock.BatchConfirmDeductReq, callOptions ...callopt.Option) (r *stock.BatchConfirmDeductResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.BatchConfirmDeduct(ctx, Req)
 }
 
 func (p *kStockServiceClient) IncrStock(ctx context.Context, Req *stock.RollbackStockReq, callOptions ...callopt.Option) (r *stock.RollbackStockResp, err error) {

@@ -2,69 +2,107 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq"
+	"math"
+
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq/producer"
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/rpc"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/checkout"
 	mq1 "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/mq"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock"
 	"github.com/cloudwego/kitex/pkg/klog"
 )
 
 type HandlePaymentNotificationService struct {
-	ctx           context.Context
 	kafkaProducer *producer.CheckoutProducer
 }
 
-func NewHandlePaymentNotificationService(ctx context.Context) *HandlePaymentNotificationService {
-	return &HandlePaymentNotificationService{ctx: ctx, kafkaProducer: producer.NewCheckoutProducer(mq.Brokers)}
+func NewHandlePaymentNotificationService(checkoutProducer *producer.CheckoutProducer) *HandlePaymentNotificationService {
+	return &HandlePaymentNotificationService{kafkaProducer: checkoutProducer}
 }
 
-func (s *HandlePaymentNotificationService) Run(req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
-	// TODO:
-	// - 查订单
-	// - 校验金额
-	// - 判断是否已处理
-	// - 更新订单状态
+func (s *HandlePaymentNotificationService) Run(ctx context.Context, req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
+	if req == nil || req.OrderId == 0 || req.TradeStatus == "" {
+		return nil, errors.New("invalid payment notification request")
+	}
+
 	switch req.TradeStatus {
 	case "TRADE_SUCCESS", "TRADE_FINISHED":
-		return s.handlerPaymentSucceed(req)
+		return s.handlerPaymentSucceed(ctx, req)
 	case "TRADE_CLOSED":
-		return s.handlerPaymentFailed(req)
+		return s.handlerPaymentFailed(ctx, req)
 	default:
-		klog.Errorf("未知支付状态: %s", req.TradeStatus)
-		return nil, fmt.Errorf("未知支付状态: %s", req.TradeStatus)
+		return nil, fmt.Errorf("unknown trade status: %s", req.TradeStatus)
 	}
 }
 
-func (s *HandlePaymentNotificationService) handlerPaymentSucceed(req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
-	//todo:清空购物车
-	//订单服务
-	s.kafkaProducer.PublishOrderPaidEvent(s.ctx, &mq1.OrderPaidEvent{CheckoutId: req.CheckoutId, TradeNo: req.TradeNo})
-	//payment服务
-	s.kafkaProducer.PublishPaymentSucceed(s.ctx, &mq1.PaymentSucceedEvent{CheckoutId: req.CheckoutId, Amount: req.Amount})
-	//确认扣减库存
-	o, err := rpc.OrderClient.GetOrderByCheckoutId(s.ctx, &order.GetOrderReq{CheckoutId: req.CheckoutId})
+func (s *HandlePaymentNotificationService) handlerPaymentSucceed(ctx context.Context, req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
+	o, err := rpc.OrderClient.GetOrderById(ctx, &order.GetOrderReq{OrderId: req.OrderId})
+	if err != nil {
+		return nil, fmt.Errorf("get order failed: %w", err)
+	}
+	if o == nil || o.Order == nil || len(o.Order.OrderItems) == 0 {
+		return nil, errors.New("order is empty")
+	}
+
 	cost := float32(0)
+	items := make([]*stock.ProductStockItem, 0, len(o.Order.OrderItems))
 	for _, item := range o.Order.OrderItems {
+		if item == nil || item.Item == nil {
+			continue
+		}
 		cost += item.Cost
-		s.kafkaProducer.PublishConfirmDeductEvent(s.ctx, &mq1.ConfirmDeductStockEvent{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), CheckoutId: req.CheckoutId})
+		items = append(items, &stock.ProductStockItem{ProductId: item.Item.ProductId, StockNum: item.Item.Quantity})
 	}
-	if cost != req.Amount {
-		//todo:错误处置
-		return nil, fmt.Errorf("amount failed")
+	if len(items) == 0 {
+		return nil, errors.New("order items are invalid")
 	}
-	//通知服务
-	return
+	if math.Abs(float64(cost-req.Amount)) > 1e-5 {
+		return nil, fmt.Errorf("amount mismatch: order=%f notify=%f", cost, req.Amount)
+	}
+
+	if _, err = rpc.StockClient.BatchConfirmDeduct(ctx, &stock.BatchConfirmDeductReq{OrderId: req.OrderId, ProductItems: items}); err != nil {
+		return nil, fmt.Errorf("confirm stock deduct failed: %w", err)
+	}
+
+	if err = s.kafkaProducer.PublishOrderPaidEvent(ctx, &mq1.OrderPaidEvent{OrderId: req.OrderId, TradeNo: req.TradeNo}); err != nil {
+		klog.Errorf("publish order paid event failed: %v", err)
+		return nil, err
+	}
+	if err = s.kafkaProducer.PublishPaymentSucceed(ctx, &mq1.PaymentSucceedEvent{OrderId: req.OrderId, Amount: req.Amount}); err != nil {
+		klog.Errorf("publish payment success event failed: %v", err)
+		return nil, err
+	}
+
+	return &checkout.PaymentNotificationResp{}, nil
 }
 
-func (s *HandlePaymentNotificationService) handlerPaymentFailed(req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
-	//取消订单
-	s.kafkaProducer.PublishOrderCancelEvent(s.ctx, &mq1.OrderCancelEvent{CheckoutId: req.CheckoutId})
-	//payment服务重试
-	s.kafkaProducer.PublishPaymentFailed(s.ctx, &mq1.PaymentFailedEvent{CheckoutId: req.CheckoutId})
-	//释放stock
-	s.kafkaProducer.PublishRollbackDeductEvent(s.ctx, &mq1.RollbackDeductEvent{CheckoutId: req.CheckoutId})
-	return
+func (s *HandlePaymentNotificationService) handlerPaymentFailed(ctx context.Context, req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
+	o, err := rpc.OrderClient.GetOrderById(ctx, &order.GetOrderReq{OrderId: req.OrderId})
+	if err != nil {
+		return nil, fmt.Errorf("get order failed: %w", err)
+	}
+
+	items := make([]*stock.ProductStockItem, 0)
+	if o != nil && o.Order != nil {
+		for _, item := range o.Order.OrderItems {
+			if item == nil || item.Item == nil {
+				continue
+			}
+			items = append(items, &stock.ProductStockItem{ProductId: item.Item.ProductId, StockNum: item.Item.Quantity})
+		}
+	}
+
+	if err = s.kafkaProducer.PublishOrderCancelEvent(ctx, &mq1.OrderCancelEvent{OrderId: req.OrderId}); err != nil {
+		return nil, err
+	}
+	if err = s.kafkaProducer.PublishPaymentFailed(ctx, &mq1.PaymentFailedEvent{OrderId: req.OrderId}); err != nil {
+		return nil, err
+	}
+	if err = s.kafkaProducer.PublishRollbackDeductEvent(ctx, &mq1.RollbackDeductEvent{OrderId: req.OrderId, ProductItems: items}); err != nil {
+		return nil, err
+	}
+	return &checkout.PaymentNotificationResp{}, nil
 }

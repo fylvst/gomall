@@ -29,10 +29,24 @@ var serviceMethods = map[string]kitex.MethodInfo{
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
+	"BatchDecrStock": kitex.NewMethodInfo(
+		batchDecrStockHandler,
+		newBatchDecrStockArgs,
+		newBatchDecrStockResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
 	"ConfirmDeduct": kitex.NewMethodInfo(
 		confirmDeductHandler,
 		newConfirmDeductArgs,
 		newConfirmDeductResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
+	"BatchConfirmDeduct": kitex.NewMethodInfo(
+		batchConfirmDeductHandler,
+		newBatchConfirmDeductArgs,
+		newBatchConfirmDeductResult,
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
@@ -331,6 +345,117 @@ func (p *DecrStockResult) GetResult() interface{} {
 	return p.Success
 }
 
+func batchDecrStockHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(stock.BatchPreDeductStockReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(stock.StockService).BatchDecrStock(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *BatchDecrStockArgs:
+		success, err := handler.(stock.StockService).BatchDecrStock(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*BatchDecrStockResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newBatchDecrStockArgs() interface{} {
+	return &BatchDecrStockArgs{}
+}
+
+func newBatchDecrStockResult() interface{} {
+	return &BatchDecrStockResult{}
+}
+
+type BatchDecrStockArgs struct {
+	Req *stock.BatchPreDeductStockReq
+}
+
+func (p *BatchDecrStockArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *BatchDecrStockArgs) Unmarshal(in []byte) error {
+	msg := new(stock.BatchPreDeductStockReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var BatchDecrStockArgs_Req_DEFAULT *stock.BatchPreDeductStockReq
+
+func (p *BatchDecrStockArgs) GetReq() *stock.BatchPreDeductStockReq {
+	if !p.IsSetReq() {
+		return BatchDecrStockArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *BatchDecrStockArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *BatchDecrStockArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type BatchDecrStockResult struct {
+	Success *stock.BatchPreDeductStockResp
+}
+
+var BatchDecrStockResult_Success_DEFAULT *stock.BatchPreDeductStockResp
+
+func (p *BatchDecrStockResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *BatchDecrStockResult) Unmarshal(in []byte) error {
+	msg := new(stock.BatchPreDeductStockResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *BatchDecrStockResult) GetSuccess() *stock.BatchPreDeductStockResp {
+	if !p.IsSetSuccess() {
+		return BatchDecrStockResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *BatchDecrStockResult) SetSuccess(x interface{}) {
+	p.Success = x.(*stock.BatchPreDeductStockResp)
+}
+
+func (p *BatchDecrStockResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *BatchDecrStockResult) GetResult() interface{} {
+	return p.Success
+}
+
 func confirmDeductHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
 	switch s := arg.(type) {
 	case *streaming.Args:
@@ -439,6 +564,117 @@ func (p *ConfirmDeductResult) IsSetSuccess() bool {
 }
 
 func (p *ConfirmDeductResult) GetResult() interface{} {
+	return p.Success
+}
+
+func batchConfirmDeductHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(stock.BatchConfirmDeductReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(stock.StockService).BatchConfirmDeduct(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *BatchConfirmDeductArgs:
+		success, err := handler.(stock.StockService).BatchConfirmDeduct(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*BatchConfirmDeductResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newBatchConfirmDeductArgs() interface{} {
+	return &BatchConfirmDeductArgs{}
+}
+
+func newBatchConfirmDeductResult() interface{} {
+	return &BatchConfirmDeductResult{}
+}
+
+type BatchConfirmDeductArgs struct {
+	Req *stock.BatchConfirmDeductReq
+}
+
+func (p *BatchConfirmDeductArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *BatchConfirmDeductArgs) Unmarshal(in []byte) error {
+	msg := new(stock.BatchConfirmDeductReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var BatchConfirmDeductArgs_Req_DEFAULT *stock.BatchConfirmDeductReq
+
+func (p *BatchConfirmDeductArgs) GetReq() *stock.BatchConfirmDeductReq {
+	if !p.IsSetReq() {
+		return BatchConfirmDeductArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *BatchConfirmDeductArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *BatchConfirmDeductArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type BatchConfirmDeductResult struct {
+	Success *stock.BatchConfirmDeductResp
+}
+
+var BatchConfirmDeductResult_Success_DEFAULT *stock.BatchConfirmDeductResp
+
+func (p *BatchConfirmDeductResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *BatchConfirmDeductResult) Unmarshal(in []byte) error {
+	msg := new(stock.BatchConfirmDeductResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *BatchConfirmDeductResult) GetSuccess() *stock.BatchConfirmDeductResp {
+	if !p.IsSetSuccess() {
+		return BatchConfirmDeductResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *BatchConfirmDeductResult) SetSuccess(x interface{}) {
+	p.Success = x.(*stock.BatchConfirmDeductResp)
+}
+
+func (p *BatchConfirmDeductResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *BatchConfirmDeductResult) GetResult() interface{} {
 	return p.Success
 }
 
@@ -583,11 +819,31 @@ func (p *kClient) DecrStock(ctx context.Context, Req *stock.PreDeductStockReq) (
 	return _result.GetSuccess(), nil
 }
 
+func (p *kClient) BatchDecrStock(ctx context.Context, Req *stock.BatchPreDeductStockReq) (r *stock.BatchPreDeductStockResp, err error) {
+	var _args BatchDecrStockArgs
+	_args.Req = Req
+	var _result BatchDecrStockResult
+	if err = p.c.Call(ctx, "BatchDecrStock", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+
 func (p *kClient) ConfirmDeduct(ctx context.Context, Req *stock.ConfirmDeductReq) (r *stock.ConfirmDeductResp, err error) {
 	var _args ConfirmDeductArgs
 	_args.Req = Req
 	var _result ConfirmDeductResult
 	if err = p.c.Call(ctx, "ConfirmDeduct", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+
+func (p *kClient) BatchConfirmDeduct(ctx context.Context, Req *stock.BatchConfirmDeductReq) (r *stock.BatchConfirmDeductResp, err error) {
+	var _args BatchConfirmDeductArgs
+	_args.Req = Req
+	var _result BatchConfirmDeductResult
+	if err = p.c.Call(ctx, "BatchConfirmDeduct", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil

@@ -11,6 +11,7 @@ import (
 type CartItem struct {
 	ProductId uint32 `protobuf:"varint,1,opt,name=product_id" json:"product_id,omitempty"`
 	Quantity  int32  `protobuf:"varint,2,opt,name=quantity" json:"quantity,omitempty"`
+	ShopId    int64  `protobuf:"varint,3,opt,name=shop_id" json:"shop_id,omitempty"`
 }
 
 func (x *CartItem) Reset() { *x = CartItem{} }
@@ -29,6 +30,13 @@ func (x *CartItem) GetProductId() uint32 {
 func (x *CartItem) GetQuantity() int32 {
 	if x != nil {
 		return x.Quantity
+	}
+	return 0
+}
+
+func (x *CartItem) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
 	}
 	return 0
 }

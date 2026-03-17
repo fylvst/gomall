@@ -1,4 +1,5 @@
 syntax = "proto3";
+import "google/protobuf/wrappers.proto";
 
 package product;
 
@@ -7,14 +8,15 @@ option go_package = "/product";
 service ProductCatalogService {
   rpc ListProducts(ListProductsReq) returns (ListProductsResp) {}
   rpc GetProduct(GetProductReq) returns (GetProductResp) {}
+  rpc BatchGetProduct(BatchGetProductReq) returns (BatchGetProductResp) {}
   rpc SearchProducts(SearchProductsReq) returns (SearchProductsResp) {}
   rpc Add(AddProductReq) returns (AddProductResp) {}
+  rpc Update(UpdateProductReq) returns (UpdateProductResp) {}
 }
 
 message ListProductsReq{
   int32 page = 1;
   int32 pageSize = 2;
-
   string categoryName = 3;
 }
 
@@ -23,21 +25,23 @@ message Product {
   string title = 2;
   string description = 3;
   string shopName = 4;
-  string brand = 5;
-  repeated string images = 6;
-  float price = 7;
-  string procity = 8;
-  int32 realSales = 9;
+  int64 shop_id = 5;
+  string brand = 6;
+  repeated string images = 7;
+  float price = 8;
+  string procity = 9;
+  int32 realSales = 10;
 }
 
 message SearchedProduct{
   uint32 id = 1;
   string title = 2;
   string shopName = 3;
-  repeated string images = 4;
-  float price = 5;
-  string procity = 6;
-  int32 realSales = 7;
+  int64 shop_id = 4;
+  repeated string images = 5;
+  float price = 6;
+  string procity = 7;
+  int32 realSales = 8;
 }
 
 message ListProductsResp {
@@ -51,6 +55,12 @@ message GetProductReq {
 
 message GetProductResp {
   Product product = 1;
+}
+message BatchGetProductReq {
+  repeated uint32 ids = 1;
+}
+message BatchGetProductResp {
+  repeated Product products = 1;
 }
 
 message SearchProductsReq {
@@ -79,4 +89,19 @@ message AddProductReq {
 
 message AddProductResp {
   string productId = 1;
+}
+
+message UpdateProductReq{
+  google.protobuf.UInt32Value id = 1;
+  google.protobuf.StringValue title = 2;
+  google.protobuf.StringValue description = 3;
+  google.protobuf.StringValue brand = 4;
+  repeated string images = 5;          // repeated 本身可为空，无需 wrapper
+  google.protobuf.FloatValue price = 6;
+  google.protobuf.StringValue procity = 7;
+  google.protobuf.Int32Value real_sales = 8;
+}
+
+message UpdateProductResp {
+
 }

@@ -17,19 +17,19 @@ func register(r *server.Hertz) {
 	payGroup := r.Group("/pay")
 	{
 		payGroup.POST("/alipay/notify", checkout.NotifyHandler(pay.AliPayClient))
-		// 未来可加微信支付：payGroup.POST("/wechat/notify", ...)
+		// future: payGroup.POST("/wechat/notify", ...)
 	}
 	v1 := r.Group("/api/v1")
 	rOrder := v1.Group("/order").Use(middleware.LoginAuthMiddleware())
 	{
 		rOrder.GET("/list", order.ListOrders)
-		rOrder.GET("/result", order.GetOrderByCheckoutId)
 		rOrder.GET("/:id", order.GetOrderById)
 	}
 	rCheckout := v1.Group("/").Use(middleware.LoginAuthMiddleware())
 	{
 		rCheckout.GET("/checkout", checkout.Checkout)
 		rCheckout.POST("/checkout", checkout.CheckoutWaiting)
+		rCheckout.POST("/flashsale", checkout.FlashSale)
 	}
 	rAuth := v1.Group("/auth")
 	{

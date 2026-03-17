@@ -50,10 +50,10 @@ func (x *CreditCardInfo) GetCreditCardExpirationMonth() int32 {
 }
 
 type ChargeReq struct {
-	Amount     float32 `protobuf:"fixed32,1,opt,name=amount" json:"amount,omitempty"`
-	CheckoutId string  `protobuf:"bytes,2,opt,name=checkout_id" json:"checkout_id,omitempty"`
-	UserId     uint32  `protobuf:"varint,3,opt,name=user_id" json:"user_id,omitempty"`
-	Subject    string  `protobuf:"bytes,4,opt,name=subject" json:"subject,omitempty"`
+	Amount  float32 `protobuf:"fixed32,1,opt,name=amount" json:"amount,omitempty"`
+	OrderId int64   `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
+	UserId  uint32  `protobuf:"varint,3,opt,name=user_id" json:"user_id,omitempty"`
+	Subject string  `protobuf:"bytes,4,opt,name=subject" json:"subject,omitempty"`
 }
 
 func (x *ChargeReq) Reset() { *x = ChargeReq{} }
@@ -69,11 +69,11 @@ func (x *ChargeReq) GetAmount() float32 {
 	return 0
 }
 
-func (x *ChargeReq) GetCheckoutId() string {
+func (x *ChargeReq) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 func (x *ChargeReq) GetUserId() uint32 {

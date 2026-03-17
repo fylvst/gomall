@@ -15,7 +15,7 @@ registry:
   password: ""
 
 mysql:
-  dsn: "gorm:gorm@tcp(127.0.0.1:3306)/gorm?charset=utf8mb4&parseTime=True&loc=Local"
+  dsn: "%s:%s@tcp(%s:3306)/checkout?charset=utf8mb4&parseTime=True&loc=Local"
   log_file_name: "log/sql.log"
   log_max_size: 10
   log_max_age: 3

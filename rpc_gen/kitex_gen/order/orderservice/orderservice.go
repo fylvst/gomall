@@ -29,6 +29,13 @@ var serviceMethods = map[string]kitex.MethodInfo{
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
+	"ListOrderByUserAndShop": kitex.NewMethodInfo(
+		listOrderByUserAndShopHandler,
+		newListOrderByUserAndShopArgs,
+		newListOrderByUserAndShopResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
 	"MarkOrderPaid": kitex.NewMethodInfo(
 		markOrderPaidHandler,
 		newMarkOrderPaidArgs,
@@ -36,17 +43,24 @@ var serviceMethods = map[string]kitex.MethodInfo{
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
-	"GetOrderByCheckoutId": kitex.NewMethodInfo(
-		getOrderByCheckoutIdHandler,
-		newGetOrderByCheckoutIdArgs,
-		newGetOrderByCheckoutIdResult,
-		false,
-		kitex.WithStreamingMode(kitex.StreamingUnary),
-	),
 	"GetOrderById": kitex.NewMethodInfo(
 		getOrderByIdHandler,
 		newGetOrderByIdArgs,
 		newGetOrderByIdResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
+	"GetOrderByIdWithCheck": kitex.NewMethodInfo(
+		getOrderByIdWithCheckHandler,
+		newGetOrderByIdWithCheckArgs,
+		newGetOrderByIdWithCheckResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
+	"UpdateOrderAddress": kitex.NewMethodInfo(
+		updateOrderAddressHandler,
+		newUpdateOrderAddressArgs,
+		newUpdateOrderAddressResult,
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
@@ -338,6 +352,117 @@ func (p *ListOrderResult) GetResult() interface{} {
 	return p.Success
 }
 
+func listOrderByUserAndShopHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(order.ListOrderByUserAndShopReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(order.OrderService).ListOrderByUserAndShop(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *ListOrderByUserAndShopArgs:
+		success, err := handler.(order.OrderService).ListOrderByUserAndShop(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*ListOrderByUserAndShopResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newListOrderByUserAndShopArgs() interface{} {
+	return &ListOrderByUserAndShopArgs{}
+}
+
+func newListOrderByUserAndShopResult() interface{} {
+	return &ListOrderByUserAndShopResult{}
+}
+
+type ListOrderByUserAndShopArgs struct {
+	Req *order.ListOrderByUserAndShopReq
+}
+
+func (p *ListOrderByUserAndShopArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *ListOrderByUserAndShopArgs) Unmarshal(in []byte) error {
+	msg := new(order.ListOrderByUserAndShopReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var ListOrderByUserAndShopArgs_Req_DEFAULT *order.ListOrderByUserAndShopReq
+
+func (p *ListOrderByUserAndShopArgs) GetReq() *order.ListOrderByUserAndShopReq {
+	if !p.IsSetReq() {
+		return ListOrderByUserAndShopArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *ListOrderByUserAndShopArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *ListOrderByUserAndShopArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type ListOrderByUserAndShopResult struct {
+	Success *order.ListOrderResp
+}
+
+var ListOrderByUserAndShopResult_Success_DEFAULT *order.ListOrderResp
+
+func (p *ListOrderByUserAndShopResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *ListOrderByUserAndShopResult) Unmarshal(in []byte) error {
+	msg := new(order.ListOrderResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *ListOrderByUserAndShopResult) GetSuccess() *order.ListOrderResp {
+	if !p.IsSetSuccess() {
+		return ListOrderByUserAndShopResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *ListOrderByUserAndShopResult) SetSuccess(x interface{}) {
+	p.Success = x.(*order.ListOrderResp)
+}
+
+func (p *ListOrderByUserAndShopResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *ListOrderByUserAndShopResult) GetResult() interface{} {
+	return p.Success
+}
+
 func markOrderPaidHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
 	switch s := arg.(type) {
 	case *streaming.Args:
@@ -449,122 +574,11 @@ func (p *MarkOrderPaidResult) GetResult() interface{} {
 	return p.Success
 }
 
-func getOrderByCheckoutIdHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
-	switch s := arg.(type) {
-	case *streaming.Args:
-		st := s.Stream
-		req := new(order.GetOrderReq)
-		if err := st.RecvMsg(req); err != nil {
-			return err
-		}
-		resp, err := handler.(order.OrderService).GetOrderByCheckoutId(ctx, req)
-		if err != nil {
-			return err
-		}
-		return st.SendMsg(resp)
-	case *GetOrderByCheckoutIdArgs:
-		success, err := handler.(order.OrderService).GetOrderByCheckoutId(ctx, s.Req)
-		if err != nil {
-			return err
-		}
-		realResult := result.(*GetOrderByCheckoutIdResult)
-		realResult.Success = success
-		return nil
-	default:
-		return errInvalidMessageType
-	}
-}
-func newGetOrderByCheckoutIdArgs() interface{} {
-	return &GetOrderByCheckoutIdArgs{}
-}
-
-func newGetOrderByCheckoutIdResult() interface{} {
-	return &GetOrderByCheckoutIdResult{}
-}
-
-type GetOrderByCheckoutIdArgs struct {
-	Req *order.GetOrderReq
-}
-
-func (p *GetOrderByCheckoutIdArgs) Marshal(out []byte) ([]byte, error) {
-	if !p.IsSetReq() {
-		return out, nil
-	}
-	return proto.Marshal(p.Req)
-}
-
-func (p *GetOrderByCheckoutIdArgs) Unmarshal(in []byte) error {
-	msg := new(order.GetOrderReq)
-	if err := proto.Unmarshal(in, msg); err != nil {
-		return err
-	}
-	p.Req = msg
-	return nil
-}
-
-var GetOrderByCheckoutIdArgs_Req_DEFAULT *order.GetOrderReq
-
-func (p *GetOrderByCheckoutIdArgs) GetReq() *order.GetOrderReq {
-	if !p.IsSetReq() {
-		return GetOrderByCheckoutIdArgs_Req_DEFAULT
-	}
-	return p.Req
-}
-
-func (p *GetOrderByCheckoutIdArgs) IsSetReq() bool {
-	return p.Req != nil
-}
-
-func (p *GetOrderByCheckoutIdArgs) GetFirstArgument() interface{} {
-	return p.Req
-}
-
-type GetOrderByCheckoutIdResult struct {
-	Success *order.GetOrderResp
-}
-
-var GetOrderByCheckoutIdResult_Success_DEFAULT *order.GetOrderResp
-
-func (p *GetOrderByCheckoutIdResult) Marshal(out []byte) ([]byte, error) {
-	if !p.IsSetSuccess() {
-		return out, nil
-	}
-	return proto.Marshal(p.Success)
-}
-
-func (p *GetOrderByCheckoutIdResult) Unmarshal(in []byte) error {
-	msg := new(order.GetOrderResp)
-	if err := proto.Unmarshal(in, msg); err != nil {
-		return err
-	}
-	p.Success = msg
-	return nil
-}
-
-func (p *GetOrderByCheckoutIdResult) GetSuccess() *order.GetOrderResp {
-	if !p.IsSetSuccess() {
-		return GetOrderByCheckoutIdResult_Success_DEFAULT
-	}
-	return p.Success
-}
-
-func (p *GetOrderByCheckoutIdResult) SetSuccess(x interface{}) {
-	p.Success = x.(*order.GetOrderResp)
-}
-
-func (p *GetOrderByCheckoutIdResult) IsSetSuccess() bool {
-	return p.Success != nil
-}
-
-func (p *GetOrderByCheckoutIdResult) GetResult() interface{} {
-	return p.Success
-}
-
 func getOrderByIdHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
 	switch s := arg.(type) {
 	case *streaming.Args:
 		st := s.Stream
-		req := new(order.GetOrderByIdReq)
+		req := new(order.GetOrderReq)
 		if err := st.RecvMsg(req); err != nil {
 			return err
 		}
@@ -594,7 +608,7 @@ func newGetOrderByIdResult() interface{} {
 }
 
 type GetOrderByIdArgs struct {
-	Req *order.GetOrderByIdReq
+	Req *order.GetOrderReq
 }
 
 func (p *GetOrderByIdArgs) Marshal(out []byte) ([]byte, error) {
@@ -605,7 +619,7 @@ func (p *GetOrderByIdArgs) Marshal(out []byte) ([]byte, error) {
 }
 
 func (p *GetOrderByIdArgs) Unmarshal(in []byte) error {
-	msg := new(order.GetOrderByIdReq)
+	msg := new(order.GetOrderReq)
 	if err := proto.Unmarshal(in, msg); err != nil {
 		return err
 	}
@@ -613,9 +627,9 @@ func (p *GetOrderByIdArgs) Unmarshal(in []byte) error {
 	return nil
 }
 
-var GetOrderByIdArgs_Req_DEFAULT *order.GetOrderByIdReq
+var GetOrderByIdArgs_Req_DEFAULT *order.GetOrderReq
 
-func (p *GetOrderByIdArgs) GetReq() *order.GetOrderByIdReq {
+func (p *GetOrderByIdArgs) GetReq() *order.GetOrderReq {
 	if !p.IsSetReq() {
 		return GetOrderByIdArgs_Req_DEFAULT
 	}
@@ -631,10 +645,10 @@ func (p *GetOrderByIdArgs) GetFirstArgument() interface{} {
 }
 
 type GetOrderByIdResult struct {
-	Success *order.GetOrderByIdResp
+	Success *order.GetOrderResp
 }
 
-var GetOrderByIdResult_Success_DEFAULT *order.GetOrderByIdResp
+var GetOrderByIdResult_Success_DEFAULT *order.GetOrderResp
 
 func (p *GetOrderByIdResult) Marshal(out []byte) ([]byte, error) {
 	if !p.IsSetSuccess() {
@@ -644,7 +658,7 @@ func (p *GetOrderByIdResult) Marshal(out []byte) ([]byte, error) {
 }
 
 func (p *GetOrderByIdResult) Unmarshal(in []byte) error {
-	msg := new(order.GetOrderByIdResp)
+	msg := new(order.GetOrderResp)
 	if err := proto.Unmarshal(in, msg); err != nil {
 		return err
 	}
@@ -652,7 +666,7 @@ func (p *GetOrderByIdResult) Unmarshal(in []byte) error {
 	return nil
 }
 
-func (p *GetOrderByIdResult) GetSuccess() *order.GetOrderByIdResp {
+func (p *GetOrderByIdResult) GetSuccess() *order.GetOrderResp {
 	if !p.IsSetSuccess() {
 		return GetOrderByIdResult_Success_DEFAULT
 	}
@@ -660,7 +674,7 @@ func (p *GetOrderByIdResult) GetSuccess() *order.GetOrderByIdResp {
 }
 
 func (p *GetOrderByIdResult) SetSuccess(x interface{}) {
-	p.Success = x.(*order.GetOrderByIdResp)
+	p.Success = x.(*order.GetOrderResp)
 }
 
 func (p *GetOrderByIdResult) IsSetSuccess() bool {
@@ -668,6 +682,228 @@ func (p *GetOrderByIdResult) IsSetSuccess() bool {
 }
 
 func (p *GetOrderByIdResult) GetResult() interface{} {
+	return p.Success
+}
+
+func getOrderByIdWithCheckHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(order.GetOrderByIdWithCheckReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(order.OrderService).GetOrderByIdWithCheck(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *GetOrderByIdWithCheckArgs:
+		success, err := handler.(order.OrderService).GetOrderByIdWithCheck(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*GetOrderByIdWithCheckResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newGetOrderByIdWithCheckArgs() interface{} {
+	return &GetOrderByIdWithCheckArgs{}
+}
+
+func newGetOrderByIdWithCheckResult() interface{} {
+	return &GetOrderByIdWithCheckResult{}
+}
+
+type GetOrderByIdWithCheckArgs struct {
+	Req *order.GetOrderByIdWithCheckReq
+}
+
+func (p *GetOrderByIdWithCheckArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *GetOrderByIdWithCheckArgs) Unmarshal(in []byte) error {
+	msg := new(order.GetOrderByIdWithCheckReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var GetOrderByIdWithCheckArgs_Req_DEFAULT *order.GetOrderByIdWithCheckReq
+
+func (p *GetOrderByIdWithCheckArgs) GetReq() *order.GetOrderByIdWithCheckReq {
+	if !p.IsSetReq() {
+		return GetOrderByIdWithCheckArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *GetOrderByIdWithCheckArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *GetOrderByIdWithCheckArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type GetOrderByIdWithCheckResult struct {
+	Success *order.GetOrderResp
+}
+
+var GetOrderByIdWithCheckResult_Success_DEFAULT *order.GetOrderResp
+
+func (p *GetOrderByIdWithCheckResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *GetOrderByIdWithCheckResult) Unmarshal(in []byte) error {
+	msg := new(order.GetOrderResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *GetOrderByIdWithCheckResult) GetSuccess() *order.GetOrderResp {
+	if !p.IsSetSuccess() {
+		return GetOrderByIdWithCheckResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *GetOrderByIdWithCheckResult) SetSuccess(x interface{}) {
+	p.Success = x.(*order.GetOrderResp)
+}
+
+func (p *GetOrderByIdWithCheckResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *GetOrderByIdWithCheckResult) GetResult() interface{} {
+	return p.Success
+}
+
+func updateOrderAddressHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(order.UpdateOrderAddressReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(order.OrderService).UpdateOrderAddress(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *UpdateOrderAddressArgs:
+		success, err := handler.(order.OrderService).UpdateOrderAddress(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*UpdateOrderAddressResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newUpdateOrderAddressArgs() interface{} {
+	return &UpdateOrderAddressArgs{}
+}
+
+func newUpdateOrderAddressResult() interface{} {
+	return &UpdateOrderAddressResult{}
+}
+
+type UpdateOrderAddressArgs struct {
+	Req *order.UpdateOrderAddressReq
+}
+
+func (p *UpdateOrderAddressArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *UpdateOrderAddressArgs) Unmarshal(in []byte) error {
+	msg := new(order.UpdateOrderAddressReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var UpdateOrderAddressArgs_Req_DEFAULT *order.UpdateOrderAddressReq
+
+func (p *UpdateOrderAddressArgs) GetReq() *order.UpdateOrderAddressReq {
+	if !p.IsSetReq() {
+		return UpdateOrderAddressArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *UpdateOrderAddressArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *UpdateOrderAddressArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type UpdateOrderAddressResult struct {
+	Success *order.UpdateOrderAddressResp
+}
+
+var UpdateOrderAddressResult_Success_DEFAULT *order.UpdateOrderAddressResp
+
+func (p *UpdateOrderAddressResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *UpdateOrderAddressResult) Unmarshal(in []byte) error {
+	msg := new(order.UpdateOrderAddressResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *UpdateOrderAddressResult) GetSuccess() *order.UpdateOrderAddressResp {
+	if !p.IsSetSuccess() {
+		return UpdateOrderAddressResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *UpdateOrderAddressResult) SetSuccess(x interface{}) {
+	p.Success = x.(*order.UpdateOrderAddressResp)
+}
+
+func (p *UpdateOrderAddressResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *UpdateOrderAddressResult) GetResult() interface{} {
 	return p.Success
 }
 
@@ -701,6 +937,16 @@ func (p *kClient) ListOrder(ctx context.Context, Req *order.ListOrderReq) (r *or
 	return _result.GetSuccess(), nil
 }
 
+func (p *kClient) ListOrderByUserAndShop(ctx context.Context, Req *order.ListOrderByUserAndShopReq) (r *order.ListOrderResp, err error) {
+	var _args ListOrderByUserAndShopArgs
+	_args.Req = Req
+	var _result ListOrderByUserAndShopResult
+	if err = p.c.Call(ctx, "ListOrderByUserAndShop", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+
 func (p *kClient) MarkOrderPaid(ctx context.Context, Req *order.OrderPaidReq) (r *order.OrderPaidResp, err error) {
 	var _args MarkOrderPaidArgs
 	_args.Req = Req
@@ -711,21 +957,31 @@ func (p *kClient) MarkOrderPaid(ctx context.Context, Req *order.OrderPaidReq) (r
 	return _result.GetSuccess(), nil
 }
 
-func (p *kClient) GetOrderByCheckoutId(ctx context.Context, Req *order.GetOrderReq) (r *order.GetOrderResp, err error) {
-	var _args GetOrderByCheckoutIdArgs
+func (p *kClient) GetOrderById(ctx context.Context, Req *order.GetOrderReq) (r *order.GetOrderResp, err error) {
+	var _args GetOrderByIdArgs
 	_args.Req = Req
-	var _result GetOrderByCheckoutIdResult
-	if err = p.c.Call(ctx, "GetOrderByCheckoutId", &_args, &_result); err != nil {
+	var _result GetOrderByIdResult
+	if err = p.c.Call(ctx, "GetOrderById", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil
 }
 
-func (p *kClient) GetOrderById(ctx context.Context, Req *order.GetOrderByIdReq) (r *order.GetOrderByIdResp, err error) {
-	var _args GetOrderByIdArgs
+func (p *kClient) GetOrderByIdWithCheck(ctx context.Context, Req *order.GetOrderByIdWithCheckReq) (r *order.GetOrderResp, err error) {
+	var _args GetOrderByIdWithCheckArgs
 	_args.Req = Req
-	var _result GetOrderByIdResult
-	if err = p.c.Call(ctx, "GetOrderById", &_args, &_result); err != nil {
+	var _result GetOrderByIdWithCheckResult
+	if err = p.c.Call(ctx, "GetOrderByIdWithCheck", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+
+func (p *kClient) UpdateOrderAddress(ctx context.Context, Req *order.UpdateOrderAddressReq) (r *order.UpdateOrderAddressResp, err error) {
+	var _args UpdateOrderAddressArgs
+	_args.Req = Req
+	var _result UpdateOrderAddressResult
+	if err = p.c.Call(ctx, "UpdateOrderAddress", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil

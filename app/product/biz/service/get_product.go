@@ -16,47 +16,78 @@ package service
 
 import (
 	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/converter"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
 
-	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
-	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/redis"
 	product "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 	"github.com/cloudwego/kitex/pkg/kerrors"
 )
 
 type GetProductService struct {
-	ctx context.Context
+	cachedProductQuery *dal.CachedProductQuery
+	shopQuery          *dal.ShopQuery
 } // NewGetProductService new GetProductService
-func NewGetProductService(ctx context.Context) *GetProductService {
-	return &GetProductService{ctx: ctx}
+func NewGetProductService(cachedProductQuery *dal.CachedProductQuery, shopQuery *dal.ShopQuery) *GetProductService {
+	return &GetProductService{cachedProductQuery: cachedProductQuery, shopQuery: shopQuery}
 }
 
-// Run create note info
-func (s *GetProductService) Run(req *product.GetProductReq) (resp *product.GetProductResp, err error) {
+// Confirm create note info
+func (s *GetProductService) Get(ctx context.Context, req *product.GetProductReq) (resp *product.GetProductResp, err error) {
 	// Finish your business logic.
 	if req.Id == 0 {
 		return nil, kerrors.NewBizStatusError(40000, "product id is required")
 	}
 
-	p, err := dal.NewCachedProductQuery(dal.NewProductQuery(s.ctx, mysql.DB), redis.RedisClient).GetById(int(req.Id))
+	p, err := s.cachedProductQuery.GetById(ctx, int(req.Id))
 	if err != nil {
 		return nil, err
 	}
-	shop, err := dal.GetShopById(mysql.DB, s.ctx, p.ShopId)
+	shop, err := s.shopQuery.GetShopById(ctx, p.ShopId)
 	if err != nil {
 		return nil, err
 	}
 	return &product.GetProductResp{
-		Product: &product.Product{
-			Id:          uint32(p.ID),
-			Title:       p.Title,
-			Description: p.Description,
-			ShopName:    shop.Name,
-			Brand:       p.Brand,
-			Images:      p.Images,
-			Price:       p.Price,
-			Procity:     p.Procity,
-			RealSales:   int32(p.RealSales),
-		},
+		Product: converter.ConvertEntity2DTO(p, shop),
 	}, err
+}
+
+func (s *GetProductService) BatchGet(ctx context.Context, req *product.BatchGetProductReq) (resp *product.BatchGetProductResp, err error) {
+	resp = &product.BatchGetProductResp{}
+	for _, id := range req.Ids {
+		p, err := s.cachedProductQuery.GetById(ctx, int(id))
+		if err != nil {
+			return nil, err
+		}
+		shop, err := s.shopQuery.GetShopById(ctx, p.ShopId)
+		if err != nil {
+			return nil, err
+		}
+		resp.Products = append(resp.Products, converter.ConvertEntity2DTO(p, shop))
+	}
+	return resp, nil
+}
+
+func (s *GetProductService) ListProducts(ctx context.Context, req *product.ListProductsReq) (resp *product.ListProductsResp, err error) {
+	// Finish your business logic.
+	c, total, err := s.cachedProductQuery.ProductQuery.GetProductsByCategoryName(ctx, req.CategoryName, int(req.Page), int(req.PageSize))
+	if err != nil {
+		return nil, err
+	}
+	resp = &product.ListProductsResp{Total: total}
+	for _, v := range c {
+		p := &product.Product{
+			Id:          v.Id,
+			Title:       v.Title,
+			Description: v.Description,
+			ShopName:    v.ShopName,
+			Brand:       v.Brand,
+			Images:      v.Images,
+			Price:       v.Price,
+			Procity:     v.Procity,
+			RealSales:   int32(v.RealSales),
+		}
+		resp.Products = append(resp.Products, p)
+	}
+
+	return resp, nil
 }

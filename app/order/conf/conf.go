@@ -37,6 +37,17 @@ type Config struct {
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
 	Kafka    Kafka    `yaml:"kafka"`
+	RocketMQ RocketMQ `yaml:"rocketmq"`
+}
+
+type RocketMQ struct {
+	NameServer string        `yaml:"name_server"`
+	Group      string        `yaml:"group"`
+	Topic      RocketMQTopic `yaml:"topic"`
+}
+
+type RocketMQTopic struct {
+	OrderTimeout string `yaml:"order_timeout"`
 }
 
 type Kafka struct {

@@ -32,15 +32,9 @@ kafka:
     - "localhost:9092"
     - "localhost:9093"
     - "localhost:9094"
+
+rocketmq:
+  name_server: "127.0.0.1:9876"
+  group: "order_group"
   topic:
-    order_create: "order-create-topic"
-    order_created: "order-created-topic"
-    order_update: "order-update-topic"
-    order_paid: "order-paid-topic"
-    empty_cart: "cart-empty-topic"
-    payment_success: "payment-success-topic"
-    payment_fail: "payment-fail-topic"
-    payment_timeout: "payment-timeout-topic"
-    inventory_lock: "inventory-lock-topic"
-    confirm_deduct: "confirm-deduct-topic"
-    rollback_deduct: "rollback-deduct-topic"
+    order_timeout: "order_timeout_cancel"

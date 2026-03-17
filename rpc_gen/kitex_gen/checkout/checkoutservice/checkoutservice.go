@@ -22,6 +22,13 @@ var serviceMethods = map[string]kitex.MethodInfo{
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
+	"FlashSale": kitex.NewMethodInfo(
+		flashSaleHandler,
+		newFlashSaleArgs,
+		newFlashSaleResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
 	"HandlePaymentNotification": kitex.NewMethodInfo(
 		handlePaymentNotificationHandler,
 		newHandlePaymentNotificationArgs,
@@ -206,6 +213,117 @@ func (p *CheckoutResult) GetResult() interface{} {
 	return p.Success
 }
 
+func flashSaleHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(checkout.FlashSaleReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(checkout.CheckoutService).FlashSale(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *FlashSaleArgs:
+		success, err := handler.(checkout.CheckoutService).FlashSale(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*FlashSaleResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newFlashSaleArgs() interface{} {
+	return &FlashSaleArgs{}
+}
+
+func newFlashSaleResult() interface{} {
+	return &FlashSaleResult{}
+}
+
+type FlashSaleArgs struct {
+	Req *checkout.FlashSaleReq
+}
+
+func (p *FlashSaleArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *FlashSaleArgs) Unmarshal(in []byte) error {
+	msg := new(checkout.FlashSaleReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var FlashSaleArgs_Req_DEFAULT *checkout.FlashSaleReq
+
+func (p *FlashSaleArgs) GetReq() *checkout.FlashSaleReq {
+	if !p.IsSetReq() {
+		return FlashSaleArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *FlashSaleArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *FlashSaleArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type FlashSaleResult struct {
+	Success *checkout.FlashSaleResp
+}
+
+var FlashSaleResult_Success_DEFAULT *checkout.FlashSaleResp
+
+func (p *FlashSaleResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *FlashSaleResult) Unmarshal(in []byte) error {
+	msg := new(checkout.FlashSaleResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *FlashSaleResult) GetSuccess() *checkout.FlashSaleResp {
+	if !p.IsSetSuccess() {
+		return FlashSaleResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *FlashSaleResult) SetSuccess(x interface{}) {
+	p.Success = x.(*checkout.FlashSaleResp)
+}
+
+func (p *FlashSaleResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *FlashSaleResult) GetResult() interface{} {
+	return p.Success
+}
+
 func handlePaymentNotificationHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
 	switch s := arg.(type) {
 	case *streaming.Args:
@@ -332,6 +450,16 @@ func (p *kClient) Checkout(ctx context.Context, Req *checkout.CheckoutReq) (r *c
 	_args.Req = Req
 	var _result CheckoutResult
 	if err = p.c.Call(ctx, "Checkout", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+
+func (p *kClient) FlashSale(ctx context.Context, Req *checkout.FlashSaleReq) (r *checkout.FlashSaleResp, err error) {
+	var _args FlashSaleArgs
+	_args.Req = Req
+	var _result FlashSaleResult
+	if err = p.c.Call(ctx, "FlashSale", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil

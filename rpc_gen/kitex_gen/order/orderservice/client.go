@@ -13,9 +13,11 @@ import (
 type Client interface {
 	PlaceOrder(ctx context.Context, Req *order.PlaceOrderReq, callOptions ...callopt.Option) (r *order.PlaceOrderResp, err error)
 	ListOrder(ctx context.Context, Req *order.ListOrderReq, callOptions ...callopt.Option) (r *order.ListOrderResp, err error)
+	ListOrderByUserAndShop(ctx context.Context, Req *order.ListOrderByUserAndShopReq, callOptions ...callopt.Option) (r *order.ListOrderResp, err error)
 	MarkOrderPaid(ctx context.Context, Req *order.OrderPaidReq, callOptions ...callopt.Option) (r *order.OrderPaidResp, err error)
-	GetOrderByCheckoutId(ctx context.Context, Req *order.GetOrderReq, callOptions ...callopt.Option) (r *order.GetOrderResp, err error)
-	GetOrderById(ctx context.Context, Req *order.GetOrderByIdReq, callOptions ...callopt.Option) (r *order.GetOrderByIdResp, err error)
+	GetOrderById(ctx context.Context, Req *order.GetOrderReq, callOptions ...callopt.Option) (r *order.GetOrderResp, err error)
+	GetOrderByIdWithCheck(ctx context.Context, Req *order.GetOrderByIdWithCheckReq, callOptions ...callopt.Option) (r *order.GetOrderResp, err error)
+	UpdateOrderAddress(ctx context.Context, Req *order.UpdateOrderAddressReq, callOptions ...callopt.Option) (r *order.UpdateOrderAddressResp, err error)
 }
 
 // NewClient creates a client for the service defined in IDL.
@@ -57,17 +59,27 @@ func (p *kOrderServiceClient) ListOrder(ctx context.Context, Req *order.ListOrde
 	return p.kClient.ListOrder(ctx, Req)
 }
 
+func (p *kOrderServiceClient) ListOrderByUserAndShop(ctx context.Context, Req *order.ListOrderByUserAndShopReq, callOptions ...callopt.Option) (r *order.ListOrderResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.ListOrderByUserAndShop(ctx, Req)
+}
+
 func (p *kOrderServiceClient) MarkOrderPaid(ctx context.Context, Req *order.OrderPaidReq, callOptions ...callopt.Option) (r *order.OrderPaidResp, err error) {
 	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
 	return p.kClient.MarkOrderPaid(ctx, Req)
 }
 
-func (p *kOrderServiceClient) GetOrderByCheckoutId(ctx context.Context, Req *order.GetOrderReq, callOptions ...callopt.Option) (r *order.GetOrderResp, err error) {
-	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
-	return p.kClient.GetOrderByCheckoutId(ctx, Req)
-}
-
-func (p *kOrderServiceClient) GetOrderById(ctx context.Context, Req *order.GetOrderByIdReq, callOptions ...callopt.Option) (r *order.GetOrderByIdResp, err error) {
+func (p *kOrderServiceClient) GetOrderById(ctx context.Context, Req *order.GetOrderReq, callOptions ...callopt.Option) (r *order.GetOrderResp, err error) {
 	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
 	return p.kClient.GetOrderById(ctx, Req)
+}
+
+func (p *kOrderServiceClient) GetOrderByIdWithCheck(ctx context.Context, Req *order.GetOrderByIdWithCheckReq, callOptions ...callopt.Option) (r *order.GetOrderResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.GetOrderByIdWithCheck(ctx, Req)
+}
+
+func (p *kOrderServiceClient) UpdateOrderAddress(ctx context.Context, Req *order.UpdateOrderAddressReq, callOptions ...callopt.Option) (r *order.UpdateOrderAddressResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.UpdateOrderAddress(ctx, Req)
 }

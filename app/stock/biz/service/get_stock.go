@@ -2,23 +2,21 @@ package service
 
 import (
 	"context"
-	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal"
-	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal/mysql"
-	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal/redis"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock"
 )
 
 type GetStockService struct {
-	ctx context.Context
+	inventoryService *InventoryService
 }
 
-func NewGetStockService(ctx context.Context) *GetStockService {
-	return &GetStockService{ctx: ctx}
+func NewGetStockService(inventoryService *InventoryService) *GetStockService {
+	return &GetStockService{
+		inventoryService: inventoryService,
+	}
 }
 
-func (s *GetStockService) Run(req *stock.GetStockReq) (*stock.GetStockResp, error) {
-	d := dal.NewInventoryService(s.ctx, mysql.DB, redis.RedisClient)
-	res, err := d.GetInventory(req.ProductId)
+func (s *GetStockService) Run(ctx context.Context, req *stock.GetStockReq) (*stock.GetStockResp, error) {
+	res, err := s.inventoryService.GetInventory(ctx, req.ProductId)
 	if err != nil {
 		return nil, err
 	}

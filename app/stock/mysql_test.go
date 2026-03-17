@@ -1,13 +1,9 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal/mysql"
-	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal/redis"
 	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/model"
-	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/service"
-	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock"
 	"github.com/joho/godotenv"
 	"testing"
 )
@@ -19,15 +15,6 @@ func TestInit(t *testing.T) {
 	res := []model.Inventory{}
 	mysql.DB.Model(model.Inventory{}).Find(&res)
 	fmt.Println(res)
-}
-func TestRollbackDeduct(t *testing.T) {
-	_ = godotenv.Load()
-	mysql.Init()
-	redis.Init()
-	_, err := service.NewRollbackDeductService(context.Background()).Run(&stock.RollbackStockReq{ProductId: 10, StockNum: 1, CheckoutId: "ae636e07-b538-11f0-b617-dc1ba1ce0d6b"})
-	if err != nil {
-		panic(err)
-	}
 }
 
 func TestInitMysqlInventory(t *testing.T) {

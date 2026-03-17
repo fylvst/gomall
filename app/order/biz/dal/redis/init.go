@@ -16,21 +16,26 @@ package redis
 
 import (
 	"context"
+	"sync"
 
 	"github.com/cloudwego/biz-demo/gomall/app/order/conf"
 	"github.com/redis/go-redis/v9"
 )
 
-var RedisClient *redis.Client
+var client *redis.Client
+var once sync.Once
 
-func Init() {
-	RedisClient = redis.NewClient(&redis.Options{
-		Addr:     conf.GetConf().Redis.Address,
-		Username: conf.GetConf().Redis.Username,
-		Password: conf.GetConf().Redis.Password,
-		DB:       conf.GetConf().Redis.DB,
+func GetRedisClient() *redis.Client {
+	once.Do(func() {
+		client = redis.NewClient(&redis.Options{
+			Addr:     conf.GetConf().Redis.Address,
+			Username: conf.GetConf().Redis.Username,
+			Password: conf.GetConf().Redis.Password,
+			DB:       conf.GetConf().Redis.DB,
+		})
+		if err := client.Ping(context.Background()).Err(); err != nil {
+			panic(err)
+		}
 	})
-	if err := RedisClient.Ping(context.Background()).Err(); err != nil {
-		panic(err)
-	}
+	return client
 }

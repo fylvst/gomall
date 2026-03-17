@@ -29,3 +29,9 @@ redis:
 elasticsearch:
   address: "http://localhost:9200"
   index: "product"
+
+kafka:
+  brokers:
+    - "localhost:9092"
+    - "localhost:9093"
+    - "localhost:9094"

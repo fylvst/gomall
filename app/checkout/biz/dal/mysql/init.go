@@ -15,25 +15,45 @@
 package mysql
 
 import (
+	"fmt"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/model"
+	"github.com/cloudwego/biz-demo/gomall/common/mtl"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/plugin/opentelemetry/tracing"
+	"os"
+	"sync"
 
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/conf"
 )
 
 var (
-	DB  *gorm.DB
-	err error
+	db   *gorm.DB
+	err  error
+	once sync.Once
 )
 
-func Init() {
-	DB, err = gorm.Open(mysql.Open(conf.GetConf().MySQL.DSN),
-		&gorm.Config{
-			PrepareStmt:            true,
-			SkipDefaultTransaction: true,
-		},
-	)
-	if err != nil {
-		panic(err)
-	}
+func GetDB() *gorm.DB {
+	once.Do(func() {
+		dsn := fmt.Sprintf(conf.GetConf().MySQL.DSN, os.Getenv("MYSQL_USER"), os.Getenv("MYSQL_PASSWORD"), os.Getenv("MYSQL_HOST"))
+		db, err = gorm.Open(mysql.Open(dsn),
+			&gorm.Config{
+				PrepareStmt:            true,
+				SkipDefaultTransaction: true,
+			},
+		)
+		if err != nil {
+			panic(err)
+		}
+		if err = db.Use(tracing.NewPlugin(tracing.WithoutMetrics(), tracing.WithTracerProvider(mtl.TracerProvider))); err != nil {
+			panic(err)
+		}
+		if !db.Migrator().HasTable(&model.OrderOutbox{}) {
+			db.AutoMigrate( //nolint:errcheck
+				&model.OrderOutbox{},
+			)
+		}
+
+	})
+	return db
 }

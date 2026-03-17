@@ -25,7 +25,7 @@ type Consignee struct {
 
 type Order struct {
 	Consignee   Consignee
-	OrderId     string
+	OrderId     int64
 	CreatedDate string
 	OrderState  string
 	Cost        float32

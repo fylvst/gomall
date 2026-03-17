@@ -1,0 +1,7 @@
+syntax = "proto3";
+package rocketmq;
+option go_package="rocketmq";
+
+message OrderTimeout{
+  int64 order_id = 1;
+}

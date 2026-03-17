@@ -17,7 +17,8 @@ package model
 type OrderItem struct {
 	Base
 	ProductId    uint32
-	OrderIdRefer string `gorm:"size:256;index"`
+	OrderIdRefer int64 `gorm:"index"`
+	ShopId       int64 `gorm:"index;default:0"`
 	Quantity     int32
 	Cost         float32
 }

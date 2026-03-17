@@ -74,10 +74,33 @@ func (x *GetStockResp) GetSoldStock() int64 {
 	return 0
 }
 
+type ProductStockItem struct {
+	ProductId uint32 `protobuf:"varint,1,opt,name=product_id" json:"product_id,omitempty"`
+	StockNum  int32  `protobuf:"varint,2,opt,name=stock_num" json:"stock_num,omitempty"` // 注意：通常库存是正整数，建议用 uint64 或 int32，除非有特殊需求
+}
+
+func (x *ProductStockItem) Reset() { *x = ProductStockItem{} }
+
+func (x *ProductStockItem) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *ProductStockItem) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *ProductStockItem) GetProductId() uint32 {
+	if x != nil {
+		return x.ProductId
+	}
+	return 0
+}
+
+func (x *ProductStockItem) GetStockNum() int32 {
+	if x != nil {
+		return x.StockNum
+	}
+	return 0
+}
+
 type PreDeductStockReq struct {
-	ProductId  uint32 `protobuf:"varint,1,opt,name=product_id" json:"product_id,omitempty"`
-	StockNum   int64  `protobuf:"varint,2,opt,name=stock_num" json:"stock_num,omitempty"`
-	CheckoutId string `protobuf:"bytes,3,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	ProductItem *ProductStockItem `protobuf:"bytes,1,opt,name=product_item" json:"product_item,omitempty"`
 }
 
 func (x *PreDeductStockReq) Reset() { *x = PreDeductStockReq{} }
@@ -86,26 +109,50 @@ func (x *PreDeductStockReq) Marshal(in []byte) ([]byte, error) { return prutal.M
 
 func (x *PreDeductStockReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *PreDeductStockReq) GetProductId() uint32 {
+func (x *PreDeductStockReq) GetProductItem() *ProductStockItem {
 	if x != nil {
-		return x.ProductId
+		return x.ProductItem
+	}
+	return nil
+}
+
+type BatchPreDeductStockReq struct {
+	ProductItems []*ProductStockItem `protobuf:"bytes,1,rep,name=product_items" json:"product_items,omitempty"`
+	OrderId      int64               `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
+}
+
+func (x *BatchPreDeductStockReq) Reset() { *x = BatchPreDeductStockReq{} }
+
+func (x *BatchPreDeductStockReq) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *BatchPreDeductStockReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *BatchPreDeductStockReq) GetProductItems() []*ProductStockItem {
+	if x != nil {
+		return x.ProductItems
+	}
+	return nil
+}
+
+func (x *BatchPreDeductStockReq) GetOrderId() int64 {
+	if x != nil {
+		return x.OrderId
 	}
 	return 0
 }
 
-func (x *PreDeductStockReq) GetStockNum() int64 {
-	if x != nil {
-		return x.StockNum
-	}
-	return 0
+type BatchPreDeductStockResp struct {
 }
 
-func (x *PreDeductStockReq) GetCheckoutId() string {
-	if x != nil {
-		return x.CheckoutId
-	}
-	return ""
+func (x *BatchPreDeductStockResp) Reset() { *x = BatchPreDeductStockResp{} }
+
+func (x *BatchPreDeductStockResp) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
 }
+
+func (x *BatchPreDeductStockResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
 type PreDeductStockResp struct {
 }
@@ -117,9 +164,7 @@ func (x *PreDeductStockResp) Marshal(in []byte) ([]byte, error) { return prutal.
 func (x *PreDeductStockResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
 type RollbackStockReq struct {
-	ProductId  uint32 `protobuf:"varint,1,opt,name=product_id" json:"product_id,omitempty"`
-	StockNum   int64  `protobuf:"varint,2,opt,name=stock_num" json:"stock_num,omitempty"`
-	CheckoutId string `protobuf:"bytes,3,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	ProductItem *ProductStockItem `protobuf:"bytes,1,opt,name=product_item" json:"product_item,omitempty"`
 }
 
 func (x *RollbackStockReq) Reset() { *x = RollbackStockReq{} }
@@ -128,25 +173,11 @@ func (x *RollbackStockReq) Marshal(in []byte) ([]byte, error) { return prutal.Ma
 
 func (x *RollbackStockReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *RollbackStockReq) GetProductId() uint32 {
+func (x *RollbackStockReq) GetProductItem() *ProductStockItem {
 	if x != nil {
-		return x.ProductId
+		return x.ProductItem
 	}
-	return 0
-}
-
-func (x *RollbackStockReq) GetStockNum() int64 {
-	if x != nil {
-		return x.StockNum
-	}
-	return 0
-}
-
-func (x *RollbackStockReq) GetCheckoutId() string {
-	if x != nil {
-		return x.CheckoutId
-	}
-	return ""
+	return nil
 }
 
 type RollbackStockResp struct {
@@ -159,9 +190,7 @@ func (x *RollbackStockResp) Marshal(in []byte) ([]byte, error) { return prutal.M
 func (x *RollbackStockResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
 type ConfirmDeductReq struct {
-	ProductId  uint32 `protobuf:"varint,1,opt,name=product_id" json:"product_id,omitempty"`
-	StockNum   int64  `protobuf:"varint,2,opt,name=stock_num" json:"stock_num,omitempty"`
-	CheckoutId string `protobuf:"bytes,3,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	ProductItem *ProductStockItem `protobuf:"bytes,1,opt,name=product_item" json:"product_item,omitempty"`
 }
 
 func (x *ConfirmDeductReq) Reset() { *x = ConfirmDeductReq{} }
@@ -170,25 +199,65 @@ func (x *ConfirmDeductReq) Marshal(in []byte) ([]byte, error) { return prutal.Ma
 
 func (x *ConfirmDeductReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *ConfirmDeductReq) GetProductId() uint32 {
+func (x *ConfirmDeductReq) GetProductItem() *ProductStockItem {
 	if x != nil {
-		return x.ProductId
+		return x.ProductItem
+	}
+	return nil
+}
+
+type BatchConfirmDeductReq struct {
+	ProductItems []*ProductStockItem `protobuf:"bytes,1,rep,name=product_items" json:"product_items,omitempty"`
+	OrderId      int64               `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
+}
+
+func (x *BatchConfirmDeductReq) Reset() { *x = BatchConfirmDeductReq{} }
+
+func (x *BatchConfirmDeductReq) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *BatchConfirmDeductReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *BatchConfirmDeductReq) GetProductItems() []*ProductStockItem {
+	if x != nil {
+		return x.ProductItems
+	}
+	return nil
+}
+
+func (x *BatchConfirmDeductReq) GetOrderId() int64 {
+	if x != nil {
+		return x.OrderId
 	}
 	return 0
 }
 
-func (x *ConfirmDeductReq) GetStockNum() int64 {
-	if x != nil {
-		return x.StockNum
-	}
-	return 0
+type BatchRollbackDeductReq struct {
+	ProductItems []*ProductStockItem `protobuf:"bytes,1,rep,name=product_items" json:"product_items,omitempty"`
+	OrderId      int64               `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
 }
 
-func (x *ConfirmDeductReq) GetCheckoutId() string {
+func (x *BatchRollbackDeductReq) Reset() { *x = BatchRollbackDeductReq{} }
+
+func (x *BatchRollbackDeductReq) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *BatchRollbackDeductReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *BatchRollbackDeductReq) GetProductItems() []*ProductStockItem {
 	if x != nil {
-		return x.CheckoutId
+		return x.ProductItems
 	}
-	return ""
+	return nil
+}
+
+func (x *BatchRollbackDeductReq) GetOrderId() int64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
 }
 
 type ConfirmDeductResp struct {
@@ -200,9 +269,33 @@ func (x *ConfirmDeductResp) Marshal(in []byte) ([]byte, error) { return prutal.M
 
 func (x *ConfirmDeductResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
+type BatchConfirmDeductResp struct {
+}
+
+func (x *BatchConfirmDeductResp) Reset() { *x = BatchConfirmDeductResp{} }
+
+func (x *BatchConfirmDeductResp) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *BatchConfirmDeductResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+type BatchRollbackDeductResp struct {
+}
+
+func (x *BatchRollbackDeductResp) Reset() { *x = BatchRollbackDeductResp{} }
+
+func (x *BatchRollbackDeductResp) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *BatchRollbackDeductResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
 type StockService interface {
 	GetStock(ctx context.Context, req *GetStockReq) (res *GetStockResp, err error)
 	DecrStock(ctx context.Context, req *PreDeductStockReq) (res *PreDeductStockResp, err error)
+	BatchDecrStock(ctx context.Context, req *BatchPreDeductStockReq) (res *BatchPreDeductStockResp, err error)
 	ConfirmDeduct(ctx context.Context, req *ConfirmDeductReq) (res *ConfirmDeductResp, err error)
+	BatchConfirmDeduct(ctx context.Context, req *BatchConfirmDeductReq) (res *BatchConfirmDeductResp, err error)
 	IncrStock(ctx context.Context, req *RollbackStockReq) (res *RollbackStockResp, err error)
 }

@@ -17,16 +17,16 @@ package main
 import (
 	"context"
 	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/service"
-
 	payment "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/payment"
 )
 
 // PaymentServiceImpl implements the last service interface defined in the IDL.
-type PaymentServiceImpl struct{}
+type PaymentServiceImpl struct {
+	payService service.PayService
+}
 
 // Charge implements the PaymentServiceImpl interface.
 func (s *PaymentServiceImpl) Charge(ctx context.Context, req *payment.ChargeReq) (resp *payment.ChargeResp, err error) {
-	//resp, err = service.NewChargeService(ctx).GetByCheckoutId(req)
-	resp, err = service.NewAliPayService(ctx).Run(req)
+	resp, err = s.payService.Pay(ctx, req)
 	return resp, err
 }

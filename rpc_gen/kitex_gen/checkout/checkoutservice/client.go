@@ -12,6 +12,7 @@ import (
 // Client is designed to provide IDL-compatible methods with call-option parameter for kitex framework.
 type Client interface {
 	Checkout(ctx context.Context, Req *checkout.CheckoutReq, callOptions ...callopt.Option) (r *checkout.CheckoutResp, err error)
+	FlashSale(ctx context.Context, Req *checkout.FlashSaleReq, callOptions ...callopt.Option) (r *checkout.FlashSaleResp, err error)
 	HandlePaymentNotification(ctx context.Context, Req *checkout.PaymentNotificationRequest, callOptions ...callopt.Option) (r *checkout.PaymentNotificationResp, err error)
 }
 
@@ -47,6 +48,11 @@ type kCheckoutServiceClient struct {
 func (p *kCheckoutServiceClient) Checkout(ctx context.Context, Req *checkout.CheckoutReq, callOptions ...callopt.Option) (r *checkout.CheckoutResp, err error) {
 	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
 	return p.kClient.Checkout(ctx, Req)
+}
+
+func (p *kCheckoutServiceClient) FlashSale(ctx context.Context, Req *checkout.FlashSaleReq, callOptions ...callopt.Option) (r *checkout.FlashSaleResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.FlashSale(ctx, Req)
 }
 
 func (p *kCheckoutServiceClient) HandlePaymentNotification(ctx context.Context, Req *checkout.PaymentNotificationRequest, callOptions ...callopt.Option) (r *checkout.PaymentNotificationResp, err error) {

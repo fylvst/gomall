@@ -3,17 +3,18 @@
 package mq
 
 import (
-	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock"
 	"github.com/cloudwego/prutal"
 )
 
 type OrderCreateEvent struct {
-	UserId       uint32             `protobuf:"varint,1,opt,name=user_id" json:"user_id,omitempty"`
-	UserCurrency string             `protobuf:"bytes,2,opt,name=user_currency" json:"user_currency,omitempty"`
-	Address      *order.Address     `protobuf:"bytes,3,opt,name=address" json:"address,omitempty"`
-	Email        string             `protobuf:"bytes,4,opt,name=email" json:"email,omitempty"`
-	CheckoutId   string             `protobuf:"bytes,5,opt,name=checkout_id" json:"checkout_id,omitempty"`
-	OrderItems   []*order.OrderItem `protobuf:"bytes,6,rep,name=order_items" json:"order_items,omitempty"`
+	MessageId int64      `protobuf:"varint,1,opt,name=message_id" json:"message_id,omitempty"`
+	UserId    uint32     `protobuf:"varint,2,opt,name=user_id" json:"user_id,omitempty"`
+	ProductId uint32     `protobuf:"varint,3,opt,name=product_id" json:"product_id,omitempty"`
+	Quantity  int32      `protobuf:"varint,4,opt,name=quantity" json:"quantity,omitempty"`
+	ShopId    int64      `protobuf:"varint,5,opt,name=shop_id" json:"shop_id,omitempty"`
+	Amount    float32    `protobuf:"fixed32,6,opt,name=amount" json:"amount,omitempty"`
+	Consignee *Consignee `protobuf:"bytes,7,opt,name=consignee" json:"consignee,omitempty"`
 }
 
 func (x *OrderCreateEvent) Reset() { *x = OrderCreateEvent{} }
@@ -22,6 +23,13 @@ func (x *OrderCreateEvent) Marshal(in []byte) ([]byte, error) { return prutal.Ma
 
 func (x *OrderCreateEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
+func (x *OrderCreateEvent) GetMessageId() int64 {
+	if x != nil {
+		return x.MessageId
+	}
+	return 0
+}
+
 func (x *OrderCreateEvent) GetUserId() uint32 {
 	if x != nil {
 		return x.UserId
@@ -29,44 +37,69 @@ func (x *OrderCreateEvent) GetUserId() uint32 {
 	return 0
 }
 
-func (x *OrderCreateEvent) GetUserCurrency() string {
+func (x *OrderCreateEvent) GetProductId() uint32 {
 	if x != nil {
-		return x.UserCurrency
+		return x.ProductId
 	}
-	return ""
+	return 0
 }
 
-func (x *OrderCreateEvent) GetAddress() *order.Address {
+func (x *OrderCreateEvent) GetQuantity() int32 {
 	if x != nil {
-		return x.Address
+		return x.Quantity
+	}
+	return 0
+}
+
+func (x *OrderCreateEvent) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *OrderCreateEvent) GetAmount() float32 {
+	if x != nil {
+		return x.Amount
+	}
+	return 0
+}
+
+func (x *OrderCreateEvent) GetConsignee() *Consignee {
+	if x != nil {
+		return x.Consignee
 	}
 	return nil
 }
 
-func (x *OrderCreateEvent) GetEmail() string {
-	if x != nil {
-		return x.Email
-	}
-	return ""
+type OrderCreatedEvent struct {
+	MessageId int64 `protobuf:"varint,1,opt,name=message_id" json:"message_id,omitempty"`
+	OrderId   int64 `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
 }
 
-func (x *OrderCreateEvent) GetCheckoutId() string {
+func (x *OrderCreatedEvent) Reset() { *x = OrderCreatedEvent{} }
+
+func (x *OrderCreatedEvent) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *OrderCreatedEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *OrderCreatedEvent) GetMessageId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.MessageId
 	}
-	return ""
+	return 0
 }
 
-func (x *OrderCreateEvent) GetOrderItems() []*order.OrderItem {
+func (x *OrderCreatedEvent) GetOrderId() int64 {
 	if x != nil {
-		return x.OrderItems
+		return x.OrderId
 	}
-	return nil
+	return 0
 }
 
 type OrderPaidEvent struct {
-	CheckoutId string `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
-	TradeNo    string `protobuf:"bytes,2,opt,name=trade_no" json:"trade_no,omitempty"`
+	OrderId int64  `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
+	TradeNo string `protobuf:"bytes,2,opt,name=trade_no" json:"trade_no,omitempty"`
 }
 
 func (x *OrderPaidEvent) Reset() { *x = OrderPaidEvent{} }
@@ -75,11 +108,11 @@ func (x *OrderPaidEvent) Marshal(in []byte) ([]byte, error) { return prutal.Mars
 
 func (x *OrderPaidEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *OrderPaidEvent) GetCheckoutId() string {
+func (x *OrderPaidEvent) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 func (x *OrderPaidEvent) GetTradeNo() string {
@@ -90,7 +123,7 @@ func (x *OrderPaidEvent) GetTradeNo() string {
 }
 
 type OrderCancelEvent struct {
-	CheckoutId string `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	OrderId int64 `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
 }
 
 func (x *OrderCancelEvent) Reset() { *x = OrderCancelEvent{} }
@@ -99,11 +132,36 @@ func (x *OrderCancelEvent) Marshal(in []byte) ([]byte, error) { return prutal.Ma
 
 func (x *OrderCancelEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *OrderCancelEvent) GetCheckoutId() string {
+func (x *OrderCancelEvent) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
+}
+
+type OrderTimeoutEvent struct {
+	OrderId   int64  `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
+	ProductId uint32 `protobuf:"varint,2,opt,name=product_id" json:"product_id,omitempty"`
+}
+
+func (x *OrderTimeoutEvent) Reset() { *x = OrderTimeoutEvent{} }
+
+func (x *OrderTimeoutEvent) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *OrderTimeoutEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *OrderTimeoutEvent) GetOrderId() int64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *OrderTimeoutEvent) GetProductId() uint32 {
+	if x != nil {
+		return x.ProductId
+	}
+	return 0
 }
 
 type EmptyCartEvent struct {
@@ -124,9 +182,8 @@ func (x *EmptyCartEvent) GetUserId() uint32 {
 }
 
 type ConfirmDeductStockEvent struct {
-	ProductId  uint32 `protobuf:"varint,1,opt,name=product_id" json:"product_id,omitempty"`
-	StockNum   int64  `protobuf:"varint,2,opt,name=stock_num" json:"stock_num,omitempty"`
-	CheckoutId string `protobuf:"bytes,3,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	ProductItems []*stock.ProductStockItem `protobuf:"bytes,1,rep,name=product_items" json:"product_items,omitempty"`
+	OrderId      int64                     `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
 }
 
 func (x *ConfirmDeductStockEvent) Reset() { *x = ConfirmDeductStockEvent{} }
@@ -137,29 +194,22 @@ func (x *ConfirmDeductStockEvent) Marshal(in []byte) ([]byte, error) {
 
 func (x *ConfirmDeductStockEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *ConfirmDeductStockEvent) GetProductId() uint32 {
+func (x *ConfirmDeductStockEvent) GetProductItems() []*stock.ProductStockItem {
 	if x != nil {
-		return x.ProductId
+		return x.ProductItems
 	}
-	return 0
+	return nil
 }
 
-func (x *ConfirmDeductStockEvent) GetStockNum() int64 {
+func (x *ConfirmDeductStockEvent) GetOrderId() int64 {
 	if x != nil {
-		return x.StockNum
+		return x.OrderId
 	}
 	return 0
-}
-
-func (x *ConfirmDeductStockEvent) GetCheckoutId() string {
-	if x != nil {
-		return x.CheckoutId
-	}
-	return ""
 }
 
 type PaymentFailedEvent struct {
-	CheckoutId string `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	OrderId int64 `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
 }
 
 func (x *PaymentFailedEvent) Reset() { *x = PaymentFailedEvent{} }
@@ -168,16 +218,16 @@ func (x *PaymentFailedEvent) Marshal(in []byte) ([]byte, error) { return prutal.
 
 func (x *PaymentFailedEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *PaymentFailedEvent) GetCheckoutId() string {
+func (x *PaymentFailedEvent) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 type PaymentSucceedEvent struct {
-	CheckoutId string  `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
-	Amount     float32 `protobuf:"fixed32,2,opt,name=amount" json:"amount,omitempty"`
+	OrderId int64   `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
+	Amount  float32 `protobuf:"fixed32,2,opt,name=amount" json:"amount,omitempty"`
 }
 
 func (x *PaymentSucceedEvent) Reset() { *x = PaymentSucceedEvent{} }
@@ -186,11 +236,11 @@ func (x *PaymentSucceedEvent) Marshal(in []byte) ([]byte, error) { return prutal
 
 func (x *PaymentSucceedEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *PaymentSucceedEvent) GetCheckoutId() string {
+func (x *PaymentSucceedEvent) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 func (x *PaymentSucceedEvent) GetAmount() float32 {
@@ -201,9 +251,8 @@ func (x *PaymentSucceedEvent) GetAmount() float32 {
 }
 
 type RollbackDeductEvent struct {
-	ProductId  uint32 `protobuf:"varint,1,opt,name=product_id" json:"product_id,omitempty"`
-	StockNum   int64  `protobuf:"varint,2,opt,name=stock_num" json:"stock_num,omitempty"`
-	CheckoutId string `protobuf:"bytes,3,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	ProductItems []*stock.ProductStockItem `protobuf:"bytes,1,rep,name=product_items" json:"product_items,omitempty"`
+	OrderId      int64                     `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
 }
 
 func (x *RollbackDeductEvent) Reset() { *x = RollbackDeductEvent{} }
@@ -212,23 +261,73 @@ func (x *RollbackDeductEvent) Marshal(in []byte) ([]byte, error) { return prutal
 
 func (x *RollbackDeductEvent) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *RollbackDeductEvent) GetProductId() uint32 {
+func (x *RollbackDeductEvent) GetProductItems() []*stock.ProductStockItem {
 	if x != nil {
-		return x.ProductId
+		return x.ProductItems
+	}
+	return nil
+}
+
+func (x *RollbackDeductEvent) GetOrderId() int64 {
+	if x != nil {
+		return x.OrderId
 	}
 	return 0
 }
 
-func (x *RollbackDeductEvent) GetStockNum() int64 {
-	if x != nil {
-		return x.StockNum
-	}
-	return 0
+type Consignee struct {
+	Email    string `protobuf:"bytes,1,opt,name=email" json:"email,omitempty"`
+	Street   string `protobuf:"bytes,2,opt,name=street" json:"street,omitempty"`
+	District string `protobuf:"bytes,3,opt,name=district" json:"district,omitempty"`
+	City     string `protobuf:"bytes,4,opt,name=city" json:"city,omitempty"`
+	Province string `protobuf:"bytes,5,opt,name=province" json:"province,omitempty"`
+	ZipCode  int32  `protobuf:"varint,6,opt,name=zip_code" json:"zip_code,omitempty"` // protobuf 推荐使用 snake_case 字段名
 }
 
-func (x *RollbackDeductEvent) GetCheckoutId() string {
+func (x *Consignee) Reset() { *x = Consignee{} }
+
+func (x *Consignee) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *Consignee) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *Consignee) GetEmail() string {
 	if x != nil {
-		return x.CheckoutId
+		return x.Email
 	}
 	return ""
+}
+
+func (x *Consignee) GetStreet() string {
+	if x != nil {
+		return x.Street
+	}
+	return ""
+}
+
+func (x *Consignee) GetDistrict() string {
+	if x != nil {
+		return x.District
+	}
+	return ""
+}
+
+func (x *Consignee) GetCity() string {
+	if x != nil {
+		return x.City
+	}
+	return ""
+}
+
+func (x *Consignee) GetProvince() string {
+	if x != nil {
+		return x.Province
+	}
+	return ""
+}
+
+func (x *Consignee) GetZipCode() int32 {
+	if x != nil {
+		return x.ZipCode
+	}
+	return 0
 }

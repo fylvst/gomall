@@ -25,8 +25,8 @@ func LoggingMiddleware() endpoint.Middleware {
 			err = next(ctx, req, resp)
 
 			// 可选：记录响应
-			// respBytes, _ := json.Marshal(resp)
-			// klog.Infof("RPC Response - Method: %s, Response: %s", method, string(respBytes))
+			respBytes, _ := json.Marshal(resp)
+			klog.Infof("RPC Response - Method: %s, Response: %s", method, string(respBytes))
 
 			return err
 		}

@@ -16,11 +16,19 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/dal"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/model"
+	"github.com/cloudwego/biz-demo/gomall/common/datatypes"
+	"math"
+	"time"
+
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq"
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq/producer"
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/rpc"
+	"github.com/cloudwego/biz-demo/gomall/common/idgen"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/cart"
 	checkout "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/checkout"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/email"
@@ -30,250 +38,130 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock"
 	"github.com/cloudwego/kitex/pkg/klog"
-	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
+	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
+	"gorm.io/gorm"
+)
+
+const (
+	UserProductOrderKey = "seckill:user:%d:product:%d"
+	OrderRecordTTL      = 24 * time.Hour
+	flashSaleLockTTL    = 30 * time.Second
+	productCachePrefix  = "cloudwego_shop"
 )
 
 type CheckoutService struct {
-	ctx           context.Context
+	redisClient   *redis.Client
 	kafkaProducer *producer.CheckoutProducer
-} // NewCheckoutService new CheckoutService
-func NewCheckoutService(ctx context.Context) *CheckoutService {
-	return &CheckoutService{ctx: ctx, kafkaProducer: producer.NewCheckoutProducer(mq.Brokers)}
+	idGen         *idgen.Snowflake
+	db            *gorm.DB
 }
 
-/*
-	GetByCheckoutId
+type logicalExpireValue[T any] struct {
+	Data     T     `json:"data"`
+	ExpireAt int64 `json:"expire_at"`
+}
 
-1. get cart
-2. calculate cart
-3. create order
-4. empty cart
-5. pay
-6. change order result
-7. finish
-*/
-func (s *CheckoutService) AsyncRun(req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
-	// Finish your business logic.
-	// Idempotent
-	// get cart
-	cartResult, err := rpc.CartClient.GetCart(s.ctx, &cart.GetCartReq{UserId: req.UserId})
+type cachedProduct struct {
+	ShopId int     `json:"shop_id"`
+	Price  float32 `json:"price"`
+}
+
+func NewCheckoutService(redisClient *redis.Client, producer *producer.CheckoutProducer, idGen *idgen.Snowflake, db *gorm.DB) *CheckoutService {
+	return &CheckoutService{redisClient: redisClient, kafkaProducer: producer, idGen: idGen, db: db}
+}
+
+func (s *CheckoutService) Checkout(ctx context.Context, req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
+	if req == nil || req.UserId == 0 || req.Email == "" {
+		return nil, errors.New("invalid checkout request")
+	}
+
+	cartResult, err := rpc.CartClient.GetCart(ctx, &cart.GetCartReq{UserId: req.UserId})
 	if err != nil {
-		klog.Error(err)
-		err = fmt.Errorf("GetCart.err:%v", err)
-		return
+		return nil, fmt.Errorf("get cart failed: %w", err)
 	}
 	if cartResult == nil || cartResult.Cart == nil || len(cartResult.Cart.Items) == 0 {
-		err = errors.New("cart is empty")
-		return
+		return nil, errors.New("cart is empty")
 	}
-	var (
-		oi    []*order.OrderItem
-		total float32
-	)
-	for _, cartItem := range cartResult.Cart.Items {
-		productResp, resultErr := rpc.ProductClient.GetProduct(s.ctx, &product.GetProductReq{Id: cartItem.ProductId})
-		if resultErr != nil {
-			klog.Error(resultErr)
-			err = resultErr
-			return
-		}
-		if productResp.Product == nil {
+
+	ids := make([]uint32, 0, len(cartResult.Cart.Items))
+	productQuantity := make(map[uint32]int32, len(cartResult.Cart.Items))
+	productStock := make([]*stock.ProductStockItem, 0, len(cartResult.Cart.Items))
+	for _, item := range cartResult.Cart.Items {
+		ids = append(ids, item.ProductId)
+		productQuantity[item.ProductId] = item.Quantity
+		productStock = append(productStock, &stock.ProductStockItem{ProductId: item.ProductId, StockNum: item.Quantity})
+	}
+
+	productResp, err := rpc.ProductClient.BatchGetProduct(ctx, &product.BatchGetProductReq{Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("batch get product failed: %w", err)
+	}
+	if productResp == nil || len(productResp.Products) == 0 {
+		return nil, errors.New("product not found")
+	}
+
+	oi := make([]*order.OrderItem, 0, len(productResp.Products))
+	total := float32(0)
+	for _, p := range productResp.Products {
+		if p == nil {
 			continue
 		}
-		p := productResp.Product
-		cost := p.Price * float32(cartItem.Quantity)
+		qty, ok := productQuantity[p.Id]
+		if !ok || qty <= 0 {
+			continue
+		}
+		cost := p.Price * float32(qty)
 		total += cost
 		oi = append(oi, &order.OrderItem{
-			Item: &cart.CartItem{ProductId: cartItem.ProductId, Quantity: cartItem.Quantity},
+			Item: &cart.CartItem{ProductId: p.Id, Quantity: qty, ShopId: p.ShopId},
 			Cost: cost,
 		})
 	}
-	//prededuct stock
-	checkoutId, _ := uuid.NewUUID()
-	for index, item := range oi {
-		_, err := rpc.StockClient.DecrStock(s.ctx, &stock.PreDeductStockReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), CheckoutId: checkoutId.String()})
-		if err != nil {
-			err = fmt.Errorf("Charge.err:%v", err)
-			for i := 0; i < index; i++ {
-				rpc.StockClient.IncrStock(s.ctx, &stock.RollbackStockReq{ProductId: oi[i].Item.ProductId, StockNum: int64(oi[i].Item.Quantity), CheckoutId: checkoutId.String()})
-			}
-			return nil, err
-		}
+	if len(oi) == 0 {
+		return nil, errors.New("no valid order items")
 	}
 
-	// async create order
-	orderEvent := &mq1.OrderCreateEvent{
-		UserId:       req.UserId,
-		UserCurrency: "USD",
-		OrderItems:   oi,
-		Email:        req.Email,
-		CheckoutId:   checkoutId.String(),
-	}
-	if req.Address != nil {
-		addr := req.Address
-		orderEvent.Address = &order.Address{
-			Street:   addr.Street,
-			City:     addr.City,
-			District: addr.District,
-			Province: addr.Province,
-			ZipCode:  addr.ZipCode,
-		}
-	}
-	err = s.kafkaProducer.PublishOrderCreateEvent(s.ctx, orderEvent)
-	if err != nil {
-		err = fmt.Errorf("PlaceOrder.err:%v", err)
-		return
-	}
-
-	//payment
-	paymentResp, err := rpc.PaymentClient.Charge(s.ctx, &payment.ChargeReq{UserId: req.UserId,
-		CheckoutId: checkoutId.String(),
-		Amount:     total,
-		Subject:    fmt.Sprintf("%s共%d件商品", checkoutId, len(oi))})
-	if err != nil || paymentResp.State != "pending" {
-		err = fmt.Errorf("payment failed:%v", err)
-		return
-	}
-
-	// async empty cart
-	err = s.kafkaProducer.PublishEmptyCartEvent(s.ctx, &mq1.EmptyCartEvent{UserId: req.UserId})
-	if err != nil {
-		err = fmt.Errorf("SendEmptyCartMessage.err:%v", err)
-		return
-	}
-
-	emailReq := email.EmailReq{
-		From:        "from@example.com",
-		To:          req.Email,
-		ContentType: "text/plain",
-		Subject:     "You just created an order in CloudWeGo shop",
-		Content:     "You just created an order in CloudWeGo shop",
-	}
-	data, _ := emailReq.Marshal([]byte{})
-	msg := &nats.Msg{Subject: "email", Data: data, Header: make(nats.Header)}
-
-	// otel inject
-	otel.GetTextMapPropagator().Inject(s.ctx, propagation.HeaderCarrier(msg.Header))
-
-	_ = mq.Nc.PublishMsg(msg)
-
-	resp = &checkout.CheckoutResp{Url: paymentResp.Url}
-	return
-}
-
-/*func (s *CheckoutService) GetByCheckoutId(req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
-	// Finish your business logic.
-	// Idempotent
-	// get cart
-	cartResult, err := rpc.CartClient.GetCart(s.ctx, &cart.GetCartReq{UserId: req.UserId})
-	if err != nil {
-		klog.Error(err)
-		err = fmt.Errorf("GetCart.err:%v", err)
-		return
-	}
-	if cartResult == nil || cartResult.Cart == nil || len(cartResult.Cart.Items) == 0 {
-		err = errors.New("cart is empty")
-		return
-	}
-	var (
-		oi    []*order.OrderItem
-		total float32
-	)
-	for _, cartItem := range cartResult.Cart.Items {
-		productResp, resultErr := rpc.ProductClient.GetProduct(s.ctx, &product.GetProductReq{Id: cartItem.ProductId})
-		if resultErr != nil {
-			klog.Error(resultErr)
-			err = resultErr
-			return
-		}
-		if productResp.Product == nil {
-			continue
-		}
-		p := productResp.Product
-		cost := p.Price * float32(cartItem.Quantity)
-		total += cost
-		oi = append(oi, &order.OrderItem{
-			Item: &cart.CartItem{ProductId: cartItem.ProductId, Quantity: cartItem.Quantity},
-			Cost: cost,
-		})
-	}
-	//prededuct stock
-	freezeId, _ := uuid.NewUUID()
-	for index, item := range oi {
-		_, err := rpc.StockClient.DecrStock(s.ctx, &stock.PreDeductStockReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), FreezeId: freezeId.String()})
-		if err != nil {
-			err = fmt.Errorf("Charge.err:%v", err)
-			for i := 0; i < index; i++ {
-				rpc.StockClient.IncrStock(s.ctx, &stock.RollbackStockReq{ProductId: oi[i].Item.ProductId, StockNum: int64(oi[i].Item.Quantity), FreezeId: freezeId.String()})
-			}
-			return nil, err
-		}
-	}
-
-	// create order
 	orderReq := &order.PlaceOrderReq{
 		UserId:       req.UserId,
 		UserCurrency: "USD",
 		OrderItems:   oi,
 		Email:        req.Email,
-		FreezeId:     freezeId.String(),
+		Address:      req.Address,
 	}
-	if req.Address != nil {
-		addr := req.Address
-		zipCodeInt, _ := strconv.Atoi(addr.ZipCode)
-		orderReq.Address = &order.Address{
-			StreetAddress: addr.StreetAddress,
-			City:          addr.City,
-			Country:       addr.Country,
-			State:         addr.State,
-			ZipCode:       int32(zipCodeInt),
-		}
-	}
-	orderResult, err := rpc.OrderClient.PlaceOrder(s.ctx, orderReq)
+	placeOrderResp, err := rpc.OrderClient.PlaceOrder(ctx, orderReq)
 	if err != nil {
-		err = fmt.Errorf("PlaceOrder.err:%v", err)
-		return
+		return nil, fmt.Errorf("place order failed: %w", err)
 	}
-	klog.Info("orderResult", orderResult)
+	if placeOrderResp == nil || placeOrderResp.OrderId == 0 {
+		return nil, errors.New("place order returned empty order id")
+	}
 
-	// empty cart
-	emptyResult, err := rpc.CartClient.EmptyCart(s.ctx, &cart.EmptyCartReq{UserId: req.UserId})
-	if err != nil {
-		err = fmt.Errorf("EmptyCart.err:%v", err)
-		return
+	orderID := placeOrderResp.OrderId
+	if _, err = rpc.StockClient.BatchDecrStock(ctx, &stock.BatchPreDeductStockReq{ProductItems: productStock, OrderId: orderID}); err != nil {
+		_ = s.kafkaProducer.PublishOrderCancelEvent(ctx, &mq1.OrderCancelEvent{OrderId: orderID})
+		return nil, fmt.Errorf("batch deduct stock failed: %w", err)
 	}
-	klog.Info(emptyResult)
-	// charge
-	var orderId string
-	if orderResult != nil || orderResult.Order != nil {
-		orderId = orderResult.Order.OrderId
-	}
-	payReq := &payment.ChargeReq{
+
+	paymentResp, err := rpc.PaymentClient.Charge(ctx, &payment.ChargeReq{
 		UserId:  req.UserId,
-		OrderId: orderId,
+		OrderId: orderID,
 		Amount:  total,
-		CreditCard: &payment.CreditCardInfo{
-			CreditCardNumber:          req.CreditCard.CreditCardNumber,
-			CreditCardExpirationYear:  req.CreditCard.CreditCardExpirationYear,
-			CreditCardExpirationMonth: req.CreditCard.CreditCardExpirationMonth,
-			CreditCardCvv:             req.CreditCard.CreditCardCvv,
-		},
-	}
-	paymentResult, err := rpc.PaymentClient.Charge(s.ctx, payReq)
-	if err != nil {
-		err = fmt.Errorf("Charge.err:%v", err)
-		//rollback deduct stock
-		for _, item := range oi {
-			rpc.StockClient.IncrStock(s.ctx, &stock.RollbackStockReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), OrderId: orderResult.Order.OrderId})
+		Subject: fmt.Sprintf("order %d with %d items", orderID, len(oi)),
+	})
+	if err != nil || paymentResp == nil || paymentResp.State != "pending" {
+		_ = s.kafkaProducer.PublishOrderCancelEvent(ctx, &mq1.OrderCancelEvent{OrderId: orderID})
+		_ = s.kafkaProducer.PublishRollbackDeductEvent(ctx, &mq1.RollbackDeductEvent{OrderId: orderID, ProductItems: productStock})
+		if err != nil {
+			return nil, fmt.Errorf("payment failed: %w", err)
 		}
-		return nil, err
+		return nil, errors.New("payment state is not pending")
 	}
-	//confirm deduct stock
-	for _, item := range oi {
-		rpc.StockClient.ConfirmDeduct(s.ctx, &stock.ConfirmDeductReq{ProductId: item.Item.ProductId, StockNum: int64(item.Item.Quantity), OrderId: orderResult.Order.OrderId})
+
+	if _, err = rpc.CartClient.EmptyCart(ctx, &cart.EmptyCartReq{UserId: req.UserId}); err != nil {
+		klog.Warnf("empty cart failed after checkout, user=%d err=%v", req.UserId, err)
 	}
 
 	emailReq := email.EmailReq{
@@ -285,24 +173,140 @@ func (s *CheckoutService) AsyncRun(req *checkout.CheckoutReq) (resp *checkout.Ch
 	}
 	data, _ := emailReq.Marshal([]byte{})
 	msg := &nats.Msg{Subject: "email", Data: data, Header: make(nats.Header)}
-
-	// otel inject
-	otel.GetTextMapPropagator().Inject(s.ctx, propagation.HeaderCarrier(msg.Header))
-
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(msg.Header))
 	_ = mq.Nc.PublishMsg(msg)
 
-	klog.Info(paymentResult)
-	// change order state
-	klog.Info(orderResult)
-	_, err = rpc.OrderClient.MarkOrderPaid(s.ctx, &order.MarkOrderPaidReq{UserId: req.UserId, OrderId: orderId})
-	if err != nil {
-		klog.Error(err)
-		return
+	return &checkout.CheckoutResp{Url: paymentResp.Url}, nil
+}
+
+// FlashSale handles seckill requests and publishes order creation to Kafka.
+func (s *CheckoutService) FlashSale(ctx context.Context, req *checkout.FlashSaleReq) (resp *checkout.FlashSaleResp, err error) {
+	if req == nil || req.UserId == 0 || req.ProductId == 0 || req.Email == "" || req.Address == nil {
+		return nil, errors.New("invalid flash sale request")
 	}
 
-	resp = &checkout.CheckoutResp{
-		OrderId:       orderId,
-		TransactionId: paymentResult.TransactionId,
+	key := fmt.Sprintf(UserProductOrderKey, req.UserId, req.ProductId)
+
+	lockToken := fmt.Sprintf("%d", s.idGen.NextID())
+	success, err := s.redisClient.SetNX(ctx, key, lockToken, flashSaleLockTTL).Result()
+	if err != nil {
+		klog.Errorf("redis setnx failed: %v", err)
+		return nil, errors.New("system busy")
 	}
-	return
-}*/
+	if !success {
+		return nil, errors.New("already ordered or request in progress")
+	}
+	defer s.releaseFlashSaleLock(context.Background(), key, lockToken)
+
+	cached, err := s.getProductFromCache(ctx, req.ProductId)
+	if err != nil {
+		_ = s.redisClient.Del(ctx, key).Err()
+		return nil, err
+	}
+
+	rollbackStock := func() {
+		_, rbErr := rpc.StockClient.IncrStock(ctx, &stock.RollbackStockReq{ProductItem: &stock.ProductStockItem{ProductId: req.ProductId, StockNum: 1}})
+		if rbErr != nil {
+			klog.Errorf("rollback stock failed, user=%d product=%d err=%v", req.UserId, req.ProductId, rbErr)
+		}
+	}
+
+	if _, err = rpc.StockClient.DecrStock(ctx, &stock.PreDeductStockReq{ProductItem: &stock.ProductStockItem{ProductId: req.ProductId, StockNum: 1}}); err != nil {
+		_ = s.redisClient.Del(ctx, key).Err()
+		return nil, fmt.Errorf("pre-deduct stock failed: %w", err)
+	}
+
+	event := mq1.OrderCreateEvent{
+		MessageId: s.idGen.NextID(),
+		UserId:    req.UserId,
+		ProductId: req.ProductId,
+		Quantity:  1,
+		ShopId:    int64(cached.ShopId),
+		Amount:    cached.Price,
+		Consignee: &mq1.Consignee{
+			Email:    req.Email,
+			Street:   req.Address.Street,
+			ZipCode:  req.Address.ZipCode,
+			District: req.Address.District,
+			City:     req.Address.City,
+			Province: req.Address.Province,
+		},
+	}
+
+	// Directly publish to Kafka (at-least-once with retry on producer side).
+	/*err = s.kafkaProducer.PublishOrderCreateEvent(ctx, &event)
+	if err != nil {
+		klog.Errorf("publish kafka message failed, err=%s", err.Error())
+		rollbackStock()
+		_ = s.redisClient.Del(ctx, key).Err()
+		return nil, fmt.Errorf("publish kafka message failed: %w", err)
+	}*/
+
+	//CDC方案的实现
+	payloadBytes, err := json.Marshal(event)
+	if err != nil {
+		rollbackStock()
+		_ = s.redisClient.Del(ctx, key).Err()
+		return nil, fmt.Errorf("marshal outbox payload failed: %w", err)
+	}
+
+	outbox := &model.OrderOutbox{
+		MessageID:  event.MessageId,
+		BizType:    "ORDER_CREATE",
+		BizKey:     fmt.Sprintf("%d_%d", req.UserId, req.ProductId),
+		Topic:      "ORDER_CREATE",
+		Payload:    datatypes.JSONB{Data: json.RawMessage(payloadBytes)},
+		Status:     model.PENDING,
+		RetryCount: 0,
+	}
+	if err = dal.CreateOrderOutbox(ctx, s.db, outbox); err != nil {
+		rollbackStock()
+		return nil, fmt.Errorf("create order outbox failed: %w", err)
+	}
+
+	return &checkout.FlashSaleResp{Result: "SUCCESS"}, nil
+}
+
+func (s *CheckoutService) releaseFlashSaleLock(ctx context.Context, key, token string) {
+	const lua = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+	return redis.call("del", KEYS[1])
+else
+	return 0
+end`
+	if err := s.redisClient.Eval(ctx, lua, []string{key}, token).Err(); err != nil {
+		klog.Warnf("release flashsale lock failed, key=%s err=%v", key, err)
+	}
+}
+
+func (s *CheckoutService) getProductFromCache(ctx context.Context, productId uint32) (*cachedProduct, error) {
+	cacheKey := fmt.Sprintf("%s:product_%d", productCachePrefix, productId)
+	val, err := s.redisClient.Get(ctx, cacheKey).Bytes()
+	if err == nil {
+		var wrapper logicalExpireValue[cachedProduct]
+		if err := json.Unmarshal(val, &wrapper); err == nil {
+			if wrapper.Data.ShopId != 0 && wrapper.Data.Price > 0 {
+				if wrapper.ExpireAt <= time.Now().Unix() {
+					klog.Warnf("product cache logical expired, product_id=%d", productId)
+				}
+				return &wrapper.Data, nil
+			}
+		}
+	}
+
+	resp, err := rpc.ProductClient.GetProduct(ctx, &product.GetProductReq{Id: productId})
+	if err != nil {
+		return nil, fmt.Errorf("get product failed: %w", err)
+	}
+	if resp == nil || resp.Product == nil {
+		return nil, errors.New("product not found")
+	}
+	if resp.Product.ShopId == 0 || resp.Product.Price <= 0 {
+		return nil, errors.New("product data invalid")
+	}
+	return &cachedProduct{ShopId: int(resp.Product.ShopId), Price: resp.Product.Price}, nil
+}
+
+func floatEqual(a, b float32) bool {
+	return math.Abs(float64(a-b)) < 1e-5
+}

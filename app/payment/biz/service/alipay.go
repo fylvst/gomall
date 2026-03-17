@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal/mysql"
-	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal/pay"
 	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/model"
 	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/payment"
@@ -15,14 +13,15 @@ import (
 )
 
 type AliPayService struct {
-	ctx context.Context
+	db           *gorm.DB
+	aliPayClient *alipay.Client
 } // NewAliPayService new AliPayService
-func NewAliPayService(ctx context.Context) *AliPayService {
-	return &AliPayService{ctx: ctx}
+func NewAliPayService(db *gorm.DB, aliPayClient *alipay.Client) *AliPayService {
+	return &AliPayService{db: db, aliPayClient: aliPayClient}
 }
 
-func (s *AliPayService) Run(req *payment.ChargeReq) (resp *payment.ChargeResp, err error) {
-	paymentRecord, err := model.GetPaymentLog(mysql.DB, s.ctx, req.CheckoutId)
+func (s *AliPayService) Pay(ctx context.Context, req *payment.ChargeReq) (resp *payment.ChargeResp, err error) {
+	paymentRecord, err := model.GetPaymentLog(ctx, s.db, req.OrderId)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
@@ -34,30 +33,30 @@ func (s *AliPayService) Run(req *payment.ChargeReq) (resp *payment.ChargeResp, e
 	}
 	if paymentRecord == nil {
 		paymentRecord = &model.PaymentLog{
-			UserId:     req.UserId,
-			CheckoutId: req.CheckoutId,
-			Amount:     req.Amount,
+			UserId:  req.UserId,
+			OrderId: req.OrderId,
+			Amount:  req.Amount,
 		}
-		model.CreatePaymentLog(mysql.DB, s.ctx, paymentRecord)
+		model.CreatePaymentLog(s.db, ctx, paymentRecord)
 	}
 
 	p := alipay.TradePagePay{
 		Trade: alipay.Trade{
 			Subject:     req.Subject,
 			TotalAmount: strconv.FormatFloat(float64(req.Amount), 'f', -1, 32),
-			OutTradeNo:  req.CheckoutId,
+			OutTradeNo:  strconv.FormatInt(req.OrderId, 10),
 			ProductCode: "FAST_INSTANT_TRADE_PAY",
 			NotifyURL:   config_contract.GetConf().AliPay.NotifyUrl,
-			ReturnURL:   fmt.Sprintf(config_contract.GetConf().AliPay.ReturnUrl, req.CheckoutId),
+			ReturnURL:   fmt.Sprintf(config_contract.GetConf().AliPay.ReturnUrl, req.OrderId),
 		},
 		QRPayMode: "2",
 	}
-	url, err := pay.AliPayClient.TradePagePay(p)
+	url, err := s.aliPayClient.TradePagePay(p)
 	if err != nil {
 		paymentRecord.State = model.PaymentStateFailed
-		model.UpdatePaymentLog(mysql.DB, s.ctx, req.CheckoutId, model.PaymentStateFailed)
+		model.UpdatePaymentLog(ctx, s.db, req.OrderId, model.PaymentStateFailed)
 		return &payment.ChargeResp{State: string(model.PaymentStateFailed)}, err
 	}
-	model.UpdatePaymentLog(mysql.DB, s.ctx, req.CheckoutId, model.PaymentStatePending)
+	model.UpdatePaymentLog(ctx, s.db, req.OrderId, model.PaymentStatePending)
 	return &payment.ChargeResp{Url: url.String(), State: string(model.PaymentStatePending)}, nil
 }

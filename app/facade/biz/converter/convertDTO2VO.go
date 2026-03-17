@@ -1,13 +1,29 @@
 package converter
 
 import (
-	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
+	"fmt"
 	"strings"
+
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
 )
 
 func convertAddress2String(a *order.Address) string {
+	if a == nil {
+		return ""
+	}
+	parts := []string{a.Province, a.City, a.District, a.Street}
 	sb := strings.Builder{}
-	sb.WriteString(a.Country + "-" + a.City + "-" + a.State + "-" + a.StreetAddress)
-	sb.WriteString(": 邮政编码：" + string(a.ZipCode))
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		if sb.Len() > 0 {
+			sb.WriteString("-")
+		}
+		sb.WriteString(p)
+	}
+	if a.ZipCode != 0 {
+		sb.WriteString(fmt.Sprintf(": zip:%d", a.ZipCode))
+	}
 	return sb.String()
 }

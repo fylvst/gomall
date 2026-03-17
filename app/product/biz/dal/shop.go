@@ -6,9 +6,18 @@ import (
 	"gorm.io/gorm"
 )
 
-func GetShopById(db *gorm.DB, ctx context.Context, id int) (*model.Shop, error) {
+type ShopQuery struct {
+	db *gorm.DB
+}
+
+func NewShopQuery(db *gorm.DB) *ShopQuery {
+	return &ShopQuery{
+		db: db,
+	}
+}
+func (q *ShopQuery) GetShopById(ctx context.Context, id int) (*model.Shop, error) {
 	shop := &model.Shop{}
-	if err := db.WithContext(ctx).Where("id=?", id).First(&shop).Error; err != nil {
+	if err := q.db.WithContext(ctx).Where("id=?", id).First(&shop).Error; err != nil {
 		return nil, err
 	}
 	return shop, nil

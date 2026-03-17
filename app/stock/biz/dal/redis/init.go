@@ -8,25 +8,32 @@ import (
 	"github.com/redis/go-redis/extra/redisotel/v9"
 	"github.com/redis/go-redis/extra/redisprometheus/v9"
 	"github.com/redis/go-redis/v9"
+	"sync"
 )
 
-var RedisClient *redis.Client
+var (
+	redisClient *redis.Client
+	once        sync.Once
+)
 
-func Init() {
-	RedisClient = redis.NewClient(&redis.Options{
-		Addr:     conf.GetConf().Redis.Address,
-		Username: conf.GetConf().Redis.Username,
-		Password: conf.GetConf().Redis.Password,
-		DB:       conf.GetConf().Redis.DB,
+func GetClient() *redis.Client {
+	once.Do(func() {
+		redisClient = redis.NewClient(&redis.Options{
+			Addr:     conf.GetConf().Redis.Address,
+			Username: conf.GetConf().Redis.Username,
+			Password: conf.GetConf().Redis.Password,
+			DB:       conf.GetConf().Redis.DB,
+		})
+		if err := redisClient.Ping(context.Background()).Err(); err != nil {
+			panic(err)
+		}
+		if err := redisotel.InstrumentTracing(redisClient); err != nil {
+			klog.Error("redis tracing collect error ", err)
+		}
+		if err := mtl.Registry.Register(redisprometheus.NewCollector("default", "stock", redisClient)); err != nil {
+			klog.Error("redis metric collect error ", err)
+		}
+		redisotel.InstrumentTracing(redisClient) //nolint:errcheck
 	})
-	if err := RedisClient.Ping(context.Background()).Err(); err != nil {
-		panic(err)
-	}
-	if err := redisotel.InstrumentTracing(RedisClient); err != nil {
-		klog.Error("redis tracing collect error ", err)
-	}
-	if err := mtl.Registry.Register(redisprometheus.NewCollector("default", "stock", RedisClient)); err != nil {
-		klog.Error("redis metric collect error ", err)
-	}
-	redisotel.InstrumentTracing(RedisClient) //nolint:errcheck
+	return redisClient
 }

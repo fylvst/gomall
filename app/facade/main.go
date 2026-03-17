@@ -9,6 +9,7 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/mtl"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/pay"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/rpc"
+	"github.com/cloudwego/biz-demo/gomall/app/facade/middleware"
 	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/middlewares/server/recovery"
@@ -57,7 +58,7 @@ func main() {
 		tracer,
 	)
 
-	h.Use(hertzoteltracing.ServerMiddleware(cfg))
+	h.Use(hertzoteltracing.ServerMiddleware(cfg), middleware.RequestLoggerMiddleware())
 	registerMiddleware(h)
 	register(h)
 

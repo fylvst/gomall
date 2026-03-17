@@ -31,10 +31,10 @@ const (
 
 type PaymentLog struct {
 	Base
-	UserId     uint32       `json:"user_id"`
-	CheckoutId string       `json:"checkout_id"`
-	Amount     float32      `json:"amount"`
-	State      PaymentState `json:"state"`
+	UserId  uint32       `json:"user_id"`
+	OrderId int64        `json:"order_id"`
+	Amount  float32      `json:"amount"`
+	State   PaymentState `json:"state"`
 }
 
 func (p PaymentLog) TableName() string {
@@ -45,15 +45,15 @@ func CreatePaymentLog(db *gorm.DB, ctx context.Context, payment *PaymentLog) err
 	return db.WithContext(ctx).Model(&PaymentLog{}).Create(payment).Error
 }
 
-func GetPaymentLog(db *gorm.DB, ctx context.Context, checkoutId string) (*PaymentLog, error) {
+func GetPaymentLog(ctx context.Context, db *gorm.DB, orderId int64) (*PaymentLog, error) {
 	payLog := PaymentLog{}
-	err := db.WithContext(ctx).Model(&PaymentLog{}).Where("checkout_id = ?", checkoutId).First(&payLog).Error
+	err := db.WithContext(ctx).Model(&PaymentLog{}).Where("order_id = ?", orderId).First(&payLog).Error
 	if err != nil {
 		return nil, err
 	}
 	return &payLog, nil
 }
 
-func UpdatePaymentLog(db *gorm.DB, ctx context.Context, checkoutId string, state PaymentState) error {
-	return db.WithContext(ctx).Model(PaymentLog{}).Where("checkout_id = ?", checkoutId).Update("state", state).Error
+func UpdatePaymentLog(ctx context.Context, db *gorm.DB, orderId int64, state PaymentState) error {
+	return db.WithContext(ctx).Model(PaymentLog{}).Where("order_id = ?", orderId).Update("state", state).Error
 }

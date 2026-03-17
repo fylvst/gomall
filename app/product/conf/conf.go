@@ -36,9 +36,14 @@ type Config struct {
 	MySQL    MySQL    `yaml:"mysql"`
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
+	Kafka    Kafka    `yaml:"kafka"`
 	// Centralized Config Server
 	ConfigServer  ConfigServer  `yaml:"configServer"`
 	ElasticSearch ElasticSearch `yaml:"elasticsearch"`
+}
+
+type Kafka struct {
+	Brokers []string `yaml:"brokers"`
 }
 
 type MySQL struct {

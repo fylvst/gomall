@@ -4,6 +4,7 @@ package product
 
 import (
 	"context"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/cloudwego/prutal"
 )
@@ -46,11 +47,12 @@ type Product struct {
 	Title       string   `protobuf:"bytes,2,opt,name=title" json:"title,omitempty"`
 	Description string   `protobuf:"bytes,3,opt,name=description" json:"description,omitempty"`
 	ShopName    string   `protobuf:"bytes,4,opt,name=shopName" json:"shopName,omitempty"`
-	Brand       string   `protobuf:"bytes,5,opt,name=brand" json:"brand,omitempty"`
-	Images      []string `protobuf:"bytes,6,rep,name=images" json:"images,omitempty"`
-	Price       float32  `protobuf:"fixed32,7,opt,name=price" json:"price,omitempty"`
-	Procity     string   `protobuf:"bytes,8,opt,name=procity" json:"procity,omitempty"`
-	RealSales   int32    `protobuf:"varint,9,opt,name=realSales" json:"realSales,omitempty"`
+	ShopId      int64    `protobuf:"varint,5,opt,name=shop_id" json:"shop_id,omitempty"`
+	Brand       string   `protobuf:"bytes,6,opt,name=brand" json:"brand,omitempty"`
+	Images      []string `protobuf:"bytes,7,rep,name=images" json:"images,omitempty"`
+	Price       float32  `protobuf:"fixed32,8,opt,name=price" json:"price,omitempty"`
+	Procity     string   `protobuf:"bytes,9,opt,name=procity" json:"procity,omitempty"`
+	RealSales   int32    `protobuf:"varint,10,opt,name=realSales" json:"realSales,omitempty"`
 }
 
 func (x *Product) Reset() { *x = Product{} }
@@ -85,6 +87,13 @@ func (x *Product) GetShopName() string {
 		return x.ShopName
 	}
 	return ""
+}
+
+func (x *Product) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
 }
 
 func (x *Product) GetBrand() string {
@@ -126,10 +135,11 @@ type SearchedProduct struct {
 	Id        uint32   `protobuf:"varint,1,opt,name=id" json:"id,omitempty"`
 	Title     string   `protobuf:"bytes,2,opt,name=title" json:"title,omitempty"`
 	ShopName  string   `protobuf:"bytes,3,opt,name=shopName" json:"shopName,omitempty"`
-	Images    []string `protobuf:"bytes,4,rep,name=images" json:"images,omitempty"`
-	Price     float32  `protobuf:"fixed32,5,opt,name=price" json:"price,omitempty"`
-	Procity   string   `protobuf:"bytes,6,opt,name=procity" json:"procity,omitempty"`
-	RealSales int32    `protobuf:"varint,7,opt,name=realSales" json:"realSales,omitempty"`
+	ShopId    int64    `protobuf:"varint,4,opt,name=shop_id" json:"shop_id,omitempty"`
+	Images    []string `protobuf:"bytes,5,rep,name=images" json:"images,omitempty"`
+	Price     float32  `protobuf:"fixed32,6,opt,name=price" json:"price,omitempty"`
+	Procity   string   `protobuf:"bytes,7,opt,name=procity" json:"procity,omitempty"`
+	RealSales int32    `protobuf:"varint,8,opt,name=realSales" json:"realSales,omitempty"`
 }
 
 func (x *SearchedProduct) Reset() { *x = SearchedProduct{} }
@@ -157,6 +167,13 @@ func (x *SearchedProduct) GetShopName() string {
 		return x.ShopName
 	}
 	return ""
+}
+
+func (x *SearchedProduct) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
 }
 
 func (x *SearchedProduct) GetImages() []string {
@@ -242,6 +259,40 @@ func (x *GetProductResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in
 func (x *GetProductResp) GetProduct() *Product {
 	if x != nil {
 		return x.Product
+	}
+	return nil
+}
+
+type BatchGetProductReq struct {
+	Ids []uint32 `protobuf:"varint,1,rep,packed,name=ids" json:"ids,omitempty"`
+}
+
+func (x *BatchGetProductReq) Reset() { *x = BatchGetProductReq{} }
+
+func (x *BatchGetProductReq) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *BatchGetProductReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *BatchGetProductReq) GetIds() []uint32 {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type BatchGetProductResp struct {
+	Products []*Product `protobuf:"bytes,1,rep,name=products" json:"products,omitempty"`
+}
+
+func (x *BatchGetProductResp) Reset() { *x = BatchGetProductResp{} }
+
+func (x *BatchGetProductResp) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *BatchGetProductResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *BatchGetProductResp) GetProducts() []*Product {
+	if x != nil {
+		return x.Products
 	}
 	return nil
 }
@@ -410,9 +461,93 @@ func (x *AddProductResp) GetProductId() string {
 	return ""
 }
 
+type UpdateProductReq struct {
+	Id          *wrapperspb.UInt32Value `protobuf:"bytes,1,opt,name=id" json:"id,omitempty"`
+	Title       *wrapperspb.StringValue `protobuf:"bytes,2,opt,name=title" json:"title,omitempty"`
+	Description *wrapperspb.StringValue `protobuf:"bytes,3,opt,name=description" json:"description,omitempty"`
+	Brand       *wrapperspb.StringValue `protobuf:"bytes,4,opt,name=brand" json:"brand,omitempty"`
+	Images      []string                `protobuf:"bytes,5,rep,name=images" json:"images,omitempty"` // repeated 本身可为空，无需 wrapper
+	Price       *wrapperspb.FloatValue  `protobuf:"bytes,6,opt,name=price" json:"price,omitempty"`
+	Procity     *wrapperspb.StringValue `protobuf:"bytes,7,opt,name=procity" json:"procity,omitempty"`
+	RealSales   *wrapperspb.Int32Value  `protobuf:"bytes,8,opt,name=real_sales" json:"real_sales,omitempty"`
+}
+
+func (x *UpdateProductReq) Reset() { *x = UpdateProductReq{} }
+
+func (x *UpdateProductReq) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *UpdateProductReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *UpdateProductReq) GetId() *wrapperspb.UInt32Value {
+	if x != nil {
+		return x.Id
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetTitle() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Title
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetDescription() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Description
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetBrand() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Brand
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetImages() []string {
+	if x != nil {
+		return x.Images
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetPrice() *wrapperspb.FloatValue {
+	if x != nil {
+		return x.Price
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetProcity() *wrapperspb.StringValue {
+	if x != nil {
+		return x.Procity
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetRealSales() *wrapperspb.Int32Value {
+	if x != nil {
+		return x.RealSales
+	}
+	return nil
+}
+
+type UpdateProductResp struct {
+}
+
+func (x *UpdateProductResp) Reset() { *x = UpdateProductResp{} }
+
+func (x *UpdateProductResp) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *UpdateProductResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
 type ProductCatalogService interface {
 	ListProducts(ctx context.Context, req *ListProductsReq) (res *ListProductsResp, err error)
 	GetProduct(ctx context.Context, req *GetProductReq) (res *GetProductResp, err error)
+	BatchGetProduct(ctx context.Context, req *BatchGetProductReq) (res *BatchGetProductResp, err error)
 	SearchProducts(ctx context.Context, req *SearchProductsReq) (res *SearchProductsResp, err error)
 	Add(ctx context.Context, req *AddProductReq) (res *AddProductResp, err error)
+	Update(ctx context.Context, req *UpdateProductReq) (res *UpdateProductResp, err error)
 }

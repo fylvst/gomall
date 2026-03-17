@@ -17,6 +17,8 @@ package main
 import (
 	"context"
 	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal/mysql"
+	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal/pay"
+	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/service"
 	"github.com/cloudwego/biz-demo/gomall/app/payment/infra/mq/consumer"
 	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"net"
@@ -25,7 +27,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/cloudwego/biz-demo/gomall/app/payment/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/payment/conf"
 	"github.com/cloudwego/biz-demo/gomall/app/payment/middleware"
 	"github.com/cloudwego/biz-demo/gomall/common/mtl"
@@ -39,6 +40,14 @@ import (
 )
 
 var serviceName string
+var paymentStateService *service.PaymentStateService
+
+func initServices() *PaymentServiceImpl {
+	paymentStateService = service.NewPaymentStateService(mysql.GetDB())
+	return &PaymentServiceImpl{
+		payService: service.NewAliPayService(mysql.GetDB(), pay.GetAliPayClient()),
+	}
+}
 
 func main() {
 	_ = godotenv.Load()
@@ -52,7 +61,6 @@ func main() {
 	mtl.InitTracing(serviceName)
 	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
 	config_contract.InitConf("../../common/config-contract/conf.yaml")
-	dal.Init()
 	opts := kitexInit()
 
 	paymentConsumer := consumer.NewPaymentConsumer(conf.GetConf().Kafka.Brokers,
@@ -60,21 +68,29 @@ func main() {
 		[]string{
 			config_contract.GetConf().Kafka.Topic.PaymentSuccess,
 			config_contract.GetConf().Kafka.Topic.PaymentFailed,
-		}, mysql.DB)
+		}, paymentStateService)
 	ctx, cancel := context.WithCancel(context.Background())
 	go paymentConsumer.Start(ctx)
 
-	svr := paymentservice.NewServer(new(PaymentServiceImpl), opts...)
-	err := svr.Run()
-	if err != nil {
-		klog.Error(err.Error())
-	}
+	svr := paymentservice.NewServer(initServices(), opts...)
+	go func() {
+		if err := svr.Run(); err != nil {
+			klog.Errorf("payment server exit: %v", err)
+		}
+	}()
 
+	// ---------- Signal handling ----------
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+
+	klog.Infof("shutdown signal received")
+
+	// ---------- graceful shutdown ----------
 	cancel()
 	paymentConsumer.Close()
+	svr.Stop()
+
 	klog.Infof("payment service exit")
 }
 

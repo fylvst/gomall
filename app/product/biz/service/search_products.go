@@ -17,20 +17,18 @@ package service
 import (
 	"context"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
-	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/es"
-	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
 	product "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 )
 
 type SearchProductsService struct {
-	ctx context.Context
+	esProductQuery *dal.ESProductQuery
 } // NewSearchProductsService new SearchProductsService
-func NewSearchProductsService(ctx context.Context) *SearchProductsService {
-	return &SearchProductsService{ctx: ctx}
+func NewSearchProductsService(esProductQuery *dal.ESProductQuery) *SearchProductsService {
+	return &SearchProductsService{esProductQuery: esProductQuery}
 }
 
 // Run create note info
-func (s *SearchProductsService) Run(req *product.SearchProductsReq) (resp *product.SearchProductsResp, err error) {
-	p, total, err := dal.NewESProductQuery(s.ctx, mysql.DB, es.GetESClient()).SearchProduct(req.Query, int(req.Page), int(req.PageSize))
+func (s *SearchProductsService) Search(ctx context.Context, req *product.SearchProductsReq) (resp *product.SearchProductsResp, err error) {
+	p, total, err := s.esProductQuery.SearchProduct(ctx, req.Query, int(req.Page), int(req.PageSize))
 	return &product.SearchProductsResp{Results: p, Total: total}, err
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/order"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/service"
 	"github.com/cloudwego/hertz/pkg/app"
+	"strconv"
 )
 
 // ListOrders .
@@ -31,21 +32,6 @@ func ListOrders(ctx context.Context, c *app.RequestContext) {
 	model.SendResponse(c, "", orders)
 }
 
-func GetOrderByCheckoutId(ctx context.Context, c *app.RequestContext) {
-	var err error
-	checkoutId := c.Query("checkout_id")
-	if checkoutId == "" {
-		model.SendResponse(c, fmt.Errorf("checkout_id is required").Error(), nil)
-		return
-	}
-	order, err := service.NewOrderService(ctx, c).GetOrderByCheckoutId(checkoutId)
-	if err != nil {
-		model.SendResponse(c, err.Error(), nil)
-		return
-	}
-	model.SendResponse(c, "", order)
-}
-
 func GetOrderById(ctx context.Context, c *app.RequestContext) {
 	var err error
 	id := c.Param("id")
@@ -53,7 +39,8 @@ func GetOrderById(ctx context.Context, c *app.RequestContext) {
 		model.SendResponse(c, fmt.Errorf("order_id is required").Error(), nil)
 		return
 	}
-	order, err := service.NewOrderService(ctx, c).GetOrderById(id)
+	orderId, err := strconv.ParseInt(id, 10, 64)
+	order, err := service.NewOrderService(ctx, c).GetOrderById(orderId)
 	if err != nil {
 		model.SendResponse(c, err.Error(), nil)
 		return

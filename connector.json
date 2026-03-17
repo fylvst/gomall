@@ -1,0 +1,24 @@
+{
+  "name": "my-mysql-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.mysql.MySqlConnector",
+    "tasks.max": "1",
+
+    "database.hostname": "mysql",
+    "database.port": "3306",
+    "database.user": "root",
+    "database.password": "root",
+
+    "database.server.id": "12345",
+    "topic.prefix": "myapp",
+
+    "database.include.list": "checkout,product",
+    "table.include.list": "checkout.order_outbox,product.product",
+
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.topic": "schema-changes.myapp",
+
+    "snapshot.mode": "initial",
+    "decimal.handling.mode": "string"
+  }
+}

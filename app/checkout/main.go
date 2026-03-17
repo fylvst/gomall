@@ -15,8 +15,16 @@
 package main
 
 import (
+	"context"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/dal/mysql"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/dal/redis"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/service"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq/consumer"
+	"github.com/cloudwego/biz-demo/gomall/app/checkout/infra/mq/producer"
 	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
+	"github.com/cloudwego/biz-demo/gomall/common/idgen"
 	"net"
+	_ "net/http/pprof"
 	"strings"
 
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/conf"
@@ -34,6 +42,22 @@ import (
 
 var serviceName string
 
+func initServices() (*CheckoutServiceImpl, *consumer.CheckoutConsumer) {
+	p := producer.NewCheckoutProducer(mq.Brokers)
+	db := mysql.GetDB()
+	redisClient := redis.GetRedisClient()
+	idGen, err := idgen.NewSnowflake(2)
+	if err != nil {
+		panic(err)
+	}
+	orderOutboxService := service.NewOrderOutboxService(db)
+	return &CheckoutServiceImpl{
+			checkoutService:     service.NewCheckoutService(redisClient, p, idGen, db),
+			notificationService: service.NewHandlePaymentNotificationService(p),
+		}, consumer.NewCheckoutConsumer(conf.GetConf().Kafka.Brokers,
+			config_contract.GetConf().Kafka.Consumer.CheckoutGroupId,
+			[]string{config_contract.GetConf().Kafka.Topic.OrderCreated}, orderOutboxService)
+}
 func main() {
 	_ = godotenv.Load()
 	serviceName = conf.GetConf().Kitex.Service
@@ -50,7 +74,11 @@ func main() {
 	mq.Init()
 	opts := kitexInit()
 
-	svr := checkoutservice.NewServer(new(CheckoutServiceImpl), opts...)
+	checkoutService, checkoutConsumer := initServices()
+	svr := checkoutservice.NewServer(checkoutService, opts...)
+
+	go checkoutConsumer.Start(context.Background())
+	defer checkoutConsumer.Close()
 
 	err := svr.Run()
 	if err != nil {

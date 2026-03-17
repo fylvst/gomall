@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/cloudwego/kitex/pkg/klog"
+	"strconv"
+
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/model/facade/checkout"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/rpc"
 	facadeutils "github.com/cloudwego/biz-demo/gomall/app/facade/utils"
@@ -12,7 +15,6 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/common/utils"
-	"strconv"
 )
 
 type CheckoutService struct {
@@ -74,5 +76,25 @@ func (s *CheckoutService) CheckoutWaiting(req *checkout.CheckoutReq) (map[string
 	return utils.H{
 		"title": "checkoutwaiting",
 		"url":   checkoutResp.Url,
+	}, nil
+}
+
+func (s *CheckoutService) FlashSale(req *checkout.FlashSaleReq) (map[string]any, error) {
+	userId := facadeutils.GetUserIdFromCtx(s.ctx)
+	zipCode, _ := strconv.Atoi(req.Zipcode)
+	klog.Infof("Flastsale req:%+v", req)
+	resp, err := rpc.CheckoutClient.FlashSale(s.ctx, &checkout2.FlashSaleReq{
+		UserId:    userId,
+		ProductId: req.ProductId,
+		Email:     req.Email,
+		Address: &order.Address{
+			Street: req.Street, Province: req.Province, City: req.City, District: req.District, ZipCode: int32(zipCode),
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return utils.H{
+		"result": resp.Result,
 	}, nil
 }

@@ -22,23 +22,24 @@ import (
 )
 
 // CheckoutServiceImpl implements the last service interface defined in the IDL.
-type CheckoutServiceImpl struct{}
-
-// PlaceOrder implements the CheckoutServiceImpl interface.
-func (s *CheckoutServiceImpl) PlaceOrder(ctx context.Context, req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
-	resp, err = service.NewCheckoutService(ctx).AsyncRun(req)
-
-	return resp, err
+type CheckoutServiceImpl struct {
+	checkoutService     *service.CheckoutService
+	notificationService *service.HandlePaymentNotificationService
 }
 
-// Checkout implements the CheckoutServiceImpl interface.
-func (s *CheckoutServiceImpl) Checkout(ctx context.Context, req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
-	resp, err = service.NewCheckoutService(ctx).AsyncRun(req)
+// PlaceOrder keeps backward compatibility for legacy calls.
+func (s *CheckoutServiceImpl) PlaceOrder(ctx context.Context, req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
+	return s.checkoutService.Checkout(ctx, req)
+}
 
-	return resp, err
+func (s *CheckoutServiceImpl) Checkout(ctx context.Context, req *checkout.CheckoutReq) (resp *checkout.CheckoutResp, err error) {
+	return s.checkoutService.Checkout(ctx, req)
+}
+
+func (s *CheckoutServiceImpl) FlashSale(ctx context.Context, req *checkout.FlashSaleReq) (resp *checkout.FlashSaleResp, err error) {
+	return s.checkoutService.FlashSale(ctx, req)
 }
 
 func (s *CheckoutServiceImpl) HandlePaymentNotification(ctx context.Context, req *checkout.PaymentNotificationRequest) (resp *checkout.PaymentNotificationResp, err error) {
-	resp, err = service.NewHandlePaymentNotificationService(ctx).Run(req)
-	return resp, err
+	return s.notificationService.Run(ctx, req)
 }

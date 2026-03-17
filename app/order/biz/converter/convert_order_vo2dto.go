@@ -7,10 +7,10 @@ import (
 )
 
 func ConvertVo2DTO(o model.Order) order.Order {
-	items := []*order.OrderItem{}
+	items := make([]*order.OrderItem, 0, len(o.OrderItems))
 	for _, item := range o.OrderItems {
 		items = append(items, &order.OrderItem{
-			Item: &cart.CartItem{ProductId: item.ProductId, Quantity: item.Quantity},
+			Item: &cart.CartItem{ProductId: item.ProductId, Quantity: item.Quantity, ShopId: item.ShopId},
 			Cost: item.Cost,
 		})
 	}
@@ -27,7 +27,7 @@ func ConvertVo2DTO(o model.Order) order.Order {
 			ZipCode:  o.Consignee.ZipCode,
 		},
 		Email:     o.Consignee.Email,
-		State:     string(o.OrderState),
+		State:     model.OrderStateString(o.OrderState),
 		CreatedAt: int32(o.CreatedAt.Unix()),
 	}
 }

@@ -15,10 +15,20 @@
 package main
 
 import (
-	"net"
-	"strings"
-
+	"context"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/es"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/redis"
+	"github.com/cloudwego/biz-demo/gomall/app/product/biz/service"
+	"github.com/cloudwego/biz-demo/gomall/app/product/infra/mq/consumer"
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
+	"net"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
 	"github.com/cloudwego/biz-demo/gomall/app/product/conf"
 	"github.com/cloudwego/biz-demo/gomall/common/mtl"
 	"github.com/cloudwego/biz-demo/gomall/common/serversuite"
@@ -33,9 +43,23 @@ import (
 
 var serviceName string
 
+func initServices() *ProductCatalogServiceImpl {
+	productQuery := dal.NewProductQuery(mysql.GetDB())
+	cachedProductQuery := dal.NewCachedProductQuery(productQuery, redis.GetClient(), dal.GetSf())
+	shopQuery := dal.NewShopQuery(mysql.GetDB())
+	productUpdate := dal.NewProductUpdate(mysql.GetDB(), es.GetESClient())
+	esProductQuery := dal.NewESProductQuery(mysql.GetDB(), es.GetESClient())
+	return &ProductCatalogServiceImpl{
+		getProductService:    service.NewGetProductService(cachedProductQuery, shopQuery),
+		addProductService:    service.NewAddProductService(productUpdate),
+		searchProductService: service.NewSearchProductsService(esProductQuery),
+		updateProductService: service.NewUpdateProductService(productUpdate),
+	}
+}
 func main() {
 	_ = godotenv.Load()
 	serviceName = conf.GetConf().Kitex.Service
+
 	mtl.InitLog(&lumberjack.Logger{
 		Filename:   conf.GetConf().Kitex.LogFileName,
 		MaxSize:    conf.GetConf().Kitex.LogMaxSize,
@@ -43,15 +67,54 @@ func main() {
 		MaxAge:     conf.GetConf().Kitex.LogMaxAge,
 	})
 	mtl.InitTracing(serviceName)
-	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
-	dal.Init()
+	mtl.InitMetric(serviceName,
+		conf.GetConf().Kitex.MetricsPort,
+		conf.GetConf().Registry.RegistryAddress[0],
+	)
+
+	config_contract.InitConf("../../common/config-contract/conf.yaml")
+
 	opts := kitexInit()
 
-	svr := productcatalogservice.NewServer(new(ProductCatalogServiceImpl), opts...)
-	err := svr.Run()
-	if err != nil {
-		klog.Error(err.Error())
-	}
+	// ---------- context ----------
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// ---------- Kafka Consumer ----------
+	productConsumer := consumer.NewProductConsumer(
+		conf.GetConf().Kafka.Brokers,
+		config_contract.GetConf().Kafka.Consumer.ProductGroupId,
+		[]string{config_contract.GetConf().Kafka.Topic.ProductEvent},
+		mysql.GetDB(),
+	)
+
+	go productConsumer.Start(ctx)
+
+	// ---------- Kitex Server ----------
+	svr := productcatalogservice.NewServer(
+		initServices(),
+		opts...,
+	)
+
+	go func() {
+		if err := svr.Run(); err != nil {
+			klog.Errorf("kitex server exit: %v", err)
+		}
+	}()
+
+	// ---------- Signal handling ----------
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	klog.Infof("shutdown signal received")
+
+	// ---------- graceful shutdown ----------
+	cancel()                // 1️⃣ 通知 consumer 停止
+	productConsumer.Close() // 2️⃣ 关闭 kafka consumer
+	svr.Stop()              // 3️⃣ 停止 Kitex Server
+
+	klog.Infof("product service exit")
 }
 
 func kitexInit() (opts []server.Option) {

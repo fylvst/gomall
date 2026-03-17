@@ -1,21 +1,34 @@
 package model
 
+type ProductStockItem struct {
+	ProductId uint32 `json:"product_id"`
+	Quantity  int64  `json:"quantity"`
+}
 type DeductRequest struct {
-	ProductId  uint32 `json:"product_id"`
-	Quantity   int64  `json:"quantity"`
-	CheckoutId string `json:"checkout_id"`
+	ProductStockItem ProductStockItem `json:"product_stock_item"`
+}
+
+type BatchDeductRequest struct {
+	ProductStockItems []*ProductStockItem `json:"product_stock_item"`
+	OrderId           int64               `json:"order_id"`
 }
 
 type ConfirmRequest struct {
-	ProductId  uint32 `json:"product_id"`
-	Quantity   int64  `json:"quantity"`
-	CheckoutId string `json:"checkout_id"`
+	ProductStockItem ProductStockItem `json:"product_stock_item"`
+}
+
+type BatchConfirmRequest struct {
+	ProductStockItems []*ProductStockItem `json:"product_stock_item"`
+	OrderId           int64               `json:"order_id"`
 }
 
 type RollbackRequest struct {
-	ProductId  uint32 `json:"product_id"`
-	Quantity   int64  `json:"quantity"`
-	CheckoutId string `json:"checkout_id"`
+	ProductStockItem ProductStockItem `json:"product_stock_item"`
+}
+
+type BatchRollbackRequest struct {
+	ProductStockItems []*ProductStockItem `json:"product_stock_item"`
+	OrderId           int64               `json:"order_id"`
 }
 
 type DeductResult struct {

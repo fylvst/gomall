@@ -83,21 +83,9 @@ func (s *OrderService) ListOrder(req *order1.ListOrderReq) (map[string]any, erro
 	}, nil
 }
 
-func (s *OrderService) GetOrderByCheckoutId(checkoutId string) (*order.Order, error) {
+func (s *OrderService) GetOrderById(id int64) (*order.Order, error) {
 	userId := facadeutils.GetUserIdFromCtx(s.ctx)
-	resp, err := rpc.OrderClient.GetOrderByCheckoutId(s.ctx, &order.GetOrderReq{CheckoutId: checkoutId})
-	if err != nil {
-		return nil, err
-	}
-	if resp.Order.UserId != userId {
-		return nil, fmt.Errorf("Authentication information error")
-	}
-	return resp.Order, nil
-}
-
-func (s *OrderService) GetOrderById(id string) (*order.Order, error) {
-	userId := facadeutils.GetUserIdFromCtx(s.ctx)
-	resp, err := rpc.OrderClient.GetOrderById(s.ctx, &order.GetOrderByIdReq{OrderId: id})
+	resp, err := rpc.OrderClient.GetOrderById(s.ctx, &order.GetOrderReq{OrderId: id})
 	if err != nil {
 		return nil, err
 	}

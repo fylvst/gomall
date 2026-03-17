@@ -50,8 +50,57 @@ func (x *CheckoutReq) GetAddress() *order.Address {
 	return nil
 }
 
+type FlashSaleReq struct {
+	UserId    uint32         `protobuf:"varint,1,opt,name=user_id" json:"user_id,omitempty"`
+	ProductId uint32         `protobuf:"varint,2,opt,name=product_id" json:"product_id,omitempty"`
+	Email     string         `protobuf:"bytes,3,opt,name=email" json:"email,omitempty"`
+	Address   *order.Address `protobuf:"bytes,4,opt,name=address" json:"address,omitempty"`
+	ShopId    int64          `protobuf:"varint,5,opt,name=shop_id" json:"shop_id,omitempty"`
+}
+
+func (x *FlashSaleReq) Reset() { *x = FlashSaleReq{} }
+
+func (x *FlashSaleReq) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *FlashSaleReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *FlashSaleReq) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *FlashSaleReq) GetProductId() uint32 {
+	if x != nil {
+		return x.ProductId
+	}
+	return 0
+}
+
+func (x *FlashSaleReq) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *FlashSaleReq) GetAddress() *order.Address {
+	if x != nil {
+		return x.Address
+	}
+	return nil
+}
+
+func (x *FlashSaleReq) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
 type PaymentNotificationRequest struct {
-	CheckoutId  string  `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	OrderId     int64   `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
 	TradeNo     string  `protobuf:"bytes,2,opt,name=trade_no" json:"trade_no,omitempty"`
 	Amount      float32 `protobuf:"fixed32,3,opt,name=amount" json:"amount,omitempty"`
 	TradeStatus string  `protobuf:"bytes,4,opt,name=trade_status" json:"trade_status,omitempty"`
@@ -65,11 +114,11 @@ func (x *PaymentNotificationRequest) Marshal(in []byte) ([]byte, error) {
 
 func (x *PaymentNotificationRequest) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *PaymentNotificationRequest) GetCheckoutId() string {
+func (x *PaymentNotificationRequest) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 func (x *PaymentNotificationRequest) GetTradeNo() string {
@@ -105,7 +154,7 @@ func (x *PaymentNotificationResp) Marshal(in []byte) ([]byte, error) {
 func (x *PaymentNotificationResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
 type CheckoutResp struct {
-	Url string `protobuf:"bytes,1,opt,name=Url" json:"Url,omitempty"`
+	Url string `protobuf:"bytes,1,opt,name=url" json:"url,omitempty"`
 }
 
 func (x *CheckoutResp) Reset() { *x = CheckoutResp{} }
@@ -121,7 +170,25 @@ func (x *CheckoutResp) GetUrl() string {
 	return ""
 }
 
+type FlashSaleResp struct {
+	Result string `protobuf:"bytes,1,opt,name=result" json:"result,omitempty"`
+}
+
+func (x *FlashSaleResp) Reset() { *x = FlashSaleResp{} }
+
+func (x *FlashSaleResp) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+
+func (x *FlashSaleResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *FlashSaleResp) GetResult() string {
+	if x != nil {
+		return x.Result
+	}
+	return ""
+}
+
 type CheckoutService interface {
 	Checkout(ctx context.Context, req *CheckoutReq) (res *CheckoutResp, err error)
+	FlashSale(ctx context.Context, req *FlashSaleReq) (res *FlashSaleResp, err error)
 	HandlePaymentNotification(ctx context.Context, req *PaymentNotificationRequest) (res *PaymentNotificationResp, err error)
 }

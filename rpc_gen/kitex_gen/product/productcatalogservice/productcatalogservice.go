@@ -29,6 +29,13 @@ var serviceMethods = map[string]kitex.MethodInfo{
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
+	"BatchGetProduct": kitex.NewMethodInfo(
+		batchGetProductHandler,
+		newBatchGetProductArgs,
+		newBatchGetProductResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
 	"SearchProducts": kitex.NewMethodInfo(
 		searchProductsHandler,
 		newSearchProductsArgs,
@@ -40,6 +47,13 @@ var serviceMethods = map[string]kitex.MethodInfo{
 		addHandler,
 		newAddArgs,
 		newAddResult,
+		false,
+		kitex.WithStreamingMode(kitex.StreamingUnary),
+	),
+	"Update": kitex.NewMethodInfo(
+		updateHandler,
+		newUpdateArgs,
+		newUpdateResult,
 		false,
 		kitex.WithStreamingMode(kitex.StreamingUnary),
 	),
@@ -331,6 +345,117 @@ func (p *GetProductResult) GetResult() interface{} {
 	return p.Success
 }
 
+func batchGetProductHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(product.BatchGetProductReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(product.ProductCatalogService).BatchGetProduct(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *BatchGetProductArgs:
+		success, err := handler.(product.ProductCatalogService).BatchGetProduct(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*BatchGetProductResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newBatchGetProductArgs() interface{} {
+	return &BatchGetProductArgs{}
+}
+
+func newBatchGetProductResult() interface{} {
+	return &BatchGetProductResult{}
+}
+
+type BatchGetProductArgs struct {
+	Req *product.BatchGetProductReq
+}
+
+func (p *BatchGetProductArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *BatchGetProductArgs) Unmarshal(in []byte) error {
+	msg := new(product.BatchGetProductReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var BatchGetProductArgs_Req_DEFAULT *product.BatchGetProductReq
+
+func (p *BatchGetProductArgs) GetReq() *product.BatchGetProductReq {
+	if !p.IsSetReq() {
+		return BatchGetProductArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *BatchGetProductArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *BatchGetProductArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type BatchGetProductResult struct {
+	Success *product.BatchGetProductResp
+}
+
+var BatchGetProductResult_Success_DEFAULT *product.BatchGetProductResp
+
+func (p *BatchGetProductResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *BatchGetProductResult) Unmarshal(in []byte) error {
+	msg := new(product.BatchGetProductResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *BatchGetProductResult) GetSuccess() *product.BatchGetProductResp {
+	if !p.IsSetSuccess() {
+		return BatchGetProductResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *BatchGetProductResult) SetSuccess(x interface{}) {
+	p.Success = x.(*product.BatchGetProductResp)
+}
+
+func (p *BatchGetProductResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *BatchGetProductResult) GetResult() interface{} {
+	return p.Success
+}
+
 func searchProductsHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
 	switch s := arg.(type) {
 	case *streaming.Args:
@@ -553,6 +678,117 @@ func (p *AddResult) GetResult() interface{} {
 	return p.Success
 }
 
+func updateHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
+	switch s := arg.(type) {
+	case *streaming.Args:
+		st := s.Stream
+		req := new(product.UpdateProductReq)
+		if err := st.RecvMsg(req); err != nil {
+			return err
+		}
+		resp, err := handler.(product.ProductCatalogService).Update(ctx, req)
+		if err != nil {
+			return err
+		}
+		return st.SendMsg(resp)
+	case *UpdateArgs:
+		success, err := handler.(product.ProductCatalogService).Update(ctx, s.Req)
+		if err != nil {
+			return err
+		}
+		realResult := result.(*UpdateResult)
+		realResult.Success = success
+		return nil
+	default:
+		return errInvalidMessageType
+	}
+}
+func newUpdateArgs() interface{} {
+	return &UpdateArgs{}
+}
+
+func newUpdateResult() interface{} {
+	return &UpdateResult{}
+}
+
+type UpdateArgs struct {
+	Req *product.UpdateProductReq
+}
+
+func (p *UpdateArgs) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetReq() {
+		return out, nil
+	}
+	return proto.Marshal(p.Req)
+}
+
+func (p *UpdateArgs) Unmarshal(in []byte) error {
+	msg := new(product.UpdateProductReq)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Req = msg
+	return nil
+}
+
+var UpdateArgs_Req_DEFAULT *product.UpdateProductReq
+
+func (p *UpdateArgs) GetReq() *product.UpdateProductReq {
+	if !p.IsSetReq() {
+		return UpdateArgs_Req_DEFAULT
+	}
+	return p.Req
+}
+
+func (p *UpdateArgs) IsSetReq() bool {
+	return p.Req != nil
+}
+
+func (p *UpdateArgs) GetFirstArgument() interface{} {
+	return p.Req
+}
+
+type UpdateResult struct {
+	Success *product.UpdateProductResp
+}
+
+var UpdateResult_Success_DEFAULT *product.UpdateProductResp
+
+func (p *UpdateResult) Marshal(out []byte) ([]byte, error) {
+	if !p.IsSetSuccess() {
+		return out, nil
+	}
+	return proto.Marshal(p.Success)
+}
+
+func (p *UpdateResult) Unmarshal(in []byte) error {
+	msg := new(product.UpdateProductResp)
+	if err := proto.Unmarshal(in, msg); err != nil {
+		return err
+	}
+	p.Success = msg
+	return nil
+}
+
+func (p *UpdateResult) GetSuccess() *product.UpdateProductResp {
+	if !p.IsSetSuccess() {
+		return UpdateResult_Success_DEFAULT
+	}
+	return p.Success
+}
+
+func (p *UpdateResult) SetSuccess(x interface{}) {
+	p.Success = x.(*product.UpdateProductResp)
+}
+
+func (p *UpdateResult) IsSetSuccess() bool {
+	return p.Success != nil
+}
+
+func (p *UpdateResult) GetResult() interface{} {
+	return p.Success
+}
+
 type kClient struct {
 	c client.Client
 }
@@ -583,6 +819,16 @@ func (p *kClient) GetProduct(ctx context.Context, Req *product.GetProductReq) (r
 	return _result.GetSuccess(), nil
 }
 
+func (p *kClient) BatchGetProduct(ctx context.Context, Req *product.BatchGetProductReq) (r *product.BatchGetProductResp, err error) {
+	var _args BatchGetProductArgs
+	_args.Req = Req
+	var _result BatchGetProductResult
+	if err = p.c.Call(ctx, "BatchGetProduct", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+
 func (p *kClient) SearchProducts(ctx context.Context, Req *product.SearchProductsReq) (r *product.SearchProductsResp, err error) {
 	var _args SearchProductsArgs
 	_args.Req = Req
@@ -598,6 +844,16 @@ func (p *kClient) Add(ctx context.Context, Req *product.AddProductReq) (r *produ
 	_args.Req = Req
 	var _result AddResult
 	if err = p.c.Call(ctx, "Add", &_args, &_result); err != nil {
+		return
+	}
+	return _result.GetSuccess(), nil
+}
+
+func (p *kClient) Update(ctx context.Context, Req *product.UpdateProductReq) (r *product.UpdateProductResp, err error) {
+	var _args UpdateArgs
+	_args.Req = Req
+	var _result UpdateResult
+	if err = p.c.Call(ctx, "Update", &_args, &_result); err != nil {
 		return
 	}
 	return _result.GetSuccess(), nil

@@ -43,38 +43,67 @@ var serviceName string
 func main() {
 	_ = godotenv.Load()
 	serviceName = conf.GetConf().Kitex.Service
+
 	mtl.InitLog(&lumberjack.Logger{
 		Filename:   conf.GetConf().Kitex.LogFileName,
 		MaxSize:    conf.GetConf().Kitex.LogMaxSize,
 		MaxBackups: conf.GetConf().Kitex.LogMaxBackups,
 		MaxAge:     conf.GetConf().Kitex.LogMaxAge,
 	})
+
 	mtl.InitTracing(serviceName)
-	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
+	mtl.InitMetric(
+		serviceName,
+		conf.GetConf().Kitex.MetricsPort,
+		conf.GetConf().Registry.RegistryAddress[0],
+	)
+
 	rpc.InitClient()
 	config_contract.InitConf("../../common/config-contract/conf.yaml")
 	dal.Init()
+
 	opts := kitexInit()
 
-	//初始化kafka消费者
-	cartConsumer := mq.NewCartConsumer(conf.GetConf().Kafka.Brokers, config_contract.GetConf().Kafka.Consumer.CartGroupId, []string{
-		config_contract.GetConf().Kafka.Topic.EmptyCart,
-	}, mysql.DB)
+	// ---------- context ----------
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// ---------- Kafka Consumer ----------
+	cartConsumer := mq.NewCartConsumer(
+		conf.GetConf().Kafka.Brokers,
+		config_contract.GetConf().Kafka.Consumer.CartGroupId,
+		[]string{
+			config_contract.GetConf().Kafka.Topic.EmptyCart,
+		},
+		mysql.GetDB(),
+	)
+
 	go cartConsumer.Start(ctx)
 
-	svr := cartservice.NewServer(new(CartServiceImpl), opts...)
+	// ---------- Kitex Server ----------
+	svr := cartservice.NewServer(
+		new(CartServiceImpl),
+		opts...,
+	)
 
-	err := svr.Run()
-	if err != nil {
-		klog.Error(err.Error())
-	}
+	go func() {
+		if err := svr.Run(); err != nil {
+			klog.Errorf("cart server exit: %v", err)
+		}
+	}()
 
+	// ---------- Signal handling ----------
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+
+	klog.Infof("shutdown signal received")
+
+	// ---------- graceful shutdown ----------
 	cancel()
 	cartConsumer.Close()
+	svr.Stop()
+
 	klog.Infof("cart service exit")
 }
 

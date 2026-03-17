@@ -22,31 +22,46 @@ import (
 )
 
 // ProductCatalogServiceImpl implements the last service interface defined in the IDL.
-type ProductCatalogServiceImpl struct{}
+type ProductCatalogServiceImpl struct {
+	getProductService    *service.GetProductService
+	addProductService    *service.AddProductService
+	searchProductService *service.SearchProductsService
+	updateProductService *service.UpdateProductService
+}
 
 // ListProducts implements the ProductCatalogServiceImpl interface.
 func (s *ProductCatalogServiceImpl) ListProducts(ctx context.Context, req *product.ListProductsReq) (resp *product.ListProductsResp, err error) {
-	resp, err = service.NewListProductsService(ctx).Run(req)
+	resp, err = s.getProductService.ListProducts(ctx, req)
 
 	return resp, err
 }
 
 // GetProduct implements the ProductCatalogServiceImpl interface.
 func (s *ProductCatalogServiceImpl) GetProduct(ctx context.Context, req *product.GetProductReq) (resp *product.GetProductResp, err error) {
-	resp, err = service.NewGetProductService(ctx).Run(req)
+	resp, err = s.getProductService.Get(ctx, req)
 
+	return resp, err
+}
+
+func (s *ProductCatalogServiceImpl) BatchGetProduct(ctx context.Context, req *product.BatchGetProductReq) (resp *product.BatchGetProductResp, err error) {
+	resp, err = s.getProductService.BatchGet(ctx, req)
 	return resp, err
 }
 
 // SearchProducts implements the ProductCatalogServiceImpl interface.
 func (s *ProductCatalogServiceImpl) SearchProducts(ctx context.Context, req *product.SearchProductsReq) (resp *product.SearchProductsResp, err error) {
-	resp, err = service.NewSearchProductsService(ctx).Run(req)
+	resp, err = s.searchProductService.Search(ctx, req)
 
 	return resp, err
 }
 
 func (s *ProductCatalogServiceImpl) Add(ctx context.Context, req *product.AddProductReq) (resp *product.AddProductResp, err error) {
-	resp, err = service.NewAddProductService(ctx).Run(req)
+	resp, err = s.addProductService.Run(ctx, req)
 
+	return resp, err
+}
+
+func (s *ProductCatalogServiceImpl) Update(ctx context.Context, req *product.UpdateProductReq) (resp *product.UpdateProductResp, err error) {
+	resp, err = s.updateProductService.Update(ctx, req)
 	return resp, err
 }

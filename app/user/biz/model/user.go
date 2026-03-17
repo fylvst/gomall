@@ -24,6 +24,9 @@ type User struct {
 	Base
 	Email          string `gorm:"unique"`
 	PasswordHashed string
+	Role           string `gorm:"column:role;type:enum('user','support');not null"`
+	Name           string `gorm:"column:name;type:varchar(64)"`
+	Status         string `gorm:"column:status;type:enum('online','offline');default:'offline'"`
 }
 
 func (u User) TableName() string {

@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/model"
 	"os"
+	"sync"
 
 	"github.com/cloudwego/biz-demo/gomall/common/mtl"
 
@@ -28,29 +29,34 @@ import (
 )
 
 var (
-	DB  *gorm.DB
-	err error
+	db   *gorm.DB
+	err  error
+	once sync.Once
 )
 
-func Init() {
-	dsn := fmt.Sprintf(conf.GetConf().MySQL.DSN, os.Getenv("MYSQL_USER"), os.Getenv("MYSQL_PASSWORD"), os.Getenv("MYSQL_HOST"))
-	DB, err = gorm.Open(mysql.Open(dsn),
-		&gorm.Config{
-			PrepareStmt:            true,
-			SkipDefaultTransaction: true,
-			Logger:                 mtl.GormLogger(),
-		},
-	)
-	if err != nil {
-		panic(err)
-	}
-	if !DB.Migrator().HasTable(&model.Product{}) {
-		DB.AutoMigrate( //nolint:errcheck
-			&model.Product{},
-			&model.Category{},
+func GetDB() *gorm.DB {
+	once.Do(func() {
+		dsn := fmt.Sprintf(conf.GetConf().MySQL.DSN, os.Getenv("MYSQL_USER"), os.Getenv("MYSQL_PASSWORD"), os.Getenv("MYSQL_HOST"))
+		db, err = gorm.Open(mysql.Open(dsn),
+			&gorm.Config{
+				PrepareStmt:            true,
+				SkipDefaultTransaction: true,
+				Logger:                 mtl.GormLogger(),
+			},
 		)
-	}
-	if err := DB.Use(tracing.NewPlugin(tracing.WithoutMetrics(), tracing.WithTracerProvider(mtl.TracerProvider))); err != nil {
-		panic(err)
-	}
+		if err != nil {
+			panic(err)
+		}
+		if !db.Migrator().HasTable(&model.Product{}) {
+			db.AutoMigrate( //nolint:errcheck
+				&model.Product{},
+				&model.Category{},
+				&model.ProductOutbox{},
+			)
+		}
+		if err = db.Use(tracing.NewPlugin(tracing.WithoutMetrics(), tracing.WithTracerProvider(mtl.TracerProvider))); err != nil {
+			panic(err)
+		}
+	})
+	return db
 }

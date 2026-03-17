@@ -63,8 +63,7 @@ type PlaceOrderReq struct {
 	UserCurrency string       `protobuf:"bytes,2,opt,name=user_currency" json:"user_currency,omitempty"`
 	Address      *Address     `protobuf:"bytes,3,opt,name=address" json:"address,omitempty"`
 	Email        string       `protobuf:"bytes,4,opt,name=email" json:"email,omitempty"`
-	CheckoutId   string       `protobuf:"bytes,5,opt,name=checkout_id" json:"checkout_id,omitempty"`
-	OrderItems   []*OrderItem `protobuf:"bytes,6,rep,name=order_items" json:"order_items,omitempty"`
+	OrderItems   []*OrderItem `protobuf:"bytes,7,rep,name=order_items" json:"order_items,omitempty"`
 }
 
 func (x *PlaceOrderReq) Reset() { *x = PlaceOrderReq{} }
@@ -101,13 +100,6 @@ func (x *PlaceOrderReq) GetEmail() string {
 	return ""
 }
 
-func (x *PlaceOrderReq) GetCheckoutId() string {
-	if x != nil {
-		return x.CheckoutId
-	}
-	return ""
-}
-
 func (x *PlaceOrderReq) GetOrderItems() []*OrderItem {
 	if x != nil {
 		return x.OrderItems
@@ -140,25 +132,8 @@ func (x *OrderItem) GetCost() float32 {
 	return 0
 }
 
-type OrderResult struct {
-	OrderId string `protobuf:"bytes,1,opt,name=order_id" json:"order_id,omitempty"`
-}
-
-func (x *OrderResult) Reset() { *x = OrderResult{} }
-
-func (x *OrderResult) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
-
-func (x *OrderResult) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
-
-func (x *OrderResult) GetOrderId() string {
-	if x != nil {
-		return x.OrderId
-	}
-	return ""
-}
-
 type PlaceOrderResp struct {
-	Order *OrderResult `protobuf:"bytes,1,opt,name=order" json:"order,omitempty"`
+	OrderId int64 `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
 }
 
 func (x *PlaceOrderResp) Reset() { *x = PlaceOrderResp{} }
@@ -167,11 +142,11 @@ func (x *PlaceOrderResp) Marshal(in []byte) ([]byte, error) { return prutal.Mars
 
 func (x *PlaceOrderResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *PlaceOrderResp) GetOrder() *OrderResult {
+func (x *PlaceOrderResp) GetOrderId() int64 {
 	if x != nil {
-		return x.Order
+		return x.OrderId
 	}
-	return nil
+	return 0
 }
 
 type ListOrderReq struct {
@@ -207,9 +182,52 @@ func (x *ListOrderReq) GetPageSize() int32 {
 	return 0
 }
 
+type ListOrderByUserAndShopReq struct {
+	UserId   uint32 `protobuf:"varint,1,opt,name=user_id" json:"user_id,omitempty"`
+	ShopId   int64  `protobuf:"varint,2,opt,name=shop_id" json:"shop_id,omitempty"`
+	Page     int32  `protobuf:"varint,3,opt,name=page" json:"page,omitempty"`
+	PageSize int32  `protobuf:"varint,4,opt,name=page_size" json:"page_size,omitempty"`
+}
+
+func (x *ListOrderByUserAndShopReq) Reset() { *x = ListOrderByUserAndShopReq{} }
+
+func (x *ListOrderByUserAndShopReq) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *ListOrderByUserAndShopReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *ListOrderByUserAndShopReq) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ListOrderByUserAndShopReq) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *ListOrderByUserAndShopReq) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListOrderByUserAndShopReq) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
 type Order struct {
 	OrderItems   []*OrderItem `protobuf:"bytes,1,rep,name=order_items" json:"order_items,omitempty"`
-	OrderId      string       `protobuf:"bytes,2,opt,name=order_id" json:"order_id,omitempty"`
+	OrderId      int64        `protobuf:"varint,2,opt,name=order_id" json:"order_id,omitempty"`
 	UserId       uint32       `protobuf:"varint,3,opt,name=user_id" json:"user_id,omitempty"`
 	UserCurrency string       `protobuf:"bytes,4,opt,name=user_currency" json:"user_currency,omitempty"`
 	Address      *Address     `protobuf:"bytes,5,opt,name=address" json:"address,omitempty"`
@@ -231,11 +249,11 @@ func (x *Order) GetOrderItems() []*OrderItem {
 	return nil
 }
 
-func (x *Order) GetOrderId() string {
+func (x *Order) GetOrderId() int64 {
 	if x != nil {
 		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 func (x *Order) GetUserId() uint32 {
@@ -306,8 +324,8 @@ func (x *ListOrderResp) GetTotal() int64 {
 }
 
 type OrderPaidReq struct {
-	CheckoutId string `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
-	TradeNo    string `protobuf:"bytes,2,opt,name=trade_no" json:"trade_no,omitempty"`
+	OrderId int64  `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
+	TradeNo string `protobuf:"bytes,2,opt,name=trade_no" json:"trade_no,omitempty"`
 }
 
 func (x *OrderPaidReq) Reset() { *x = OrderPaidReq{} }
@@ -316,11 +334,11 @@ func (x *OrderPaidReq) Marshal(in []byte) ([]byte, error) { return prutal.Marsha
 
 func (x *OrderPaidReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *OrderPaidReq) GetCheckoutId() string {
+func (x *OrderPaidReq) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 func (x *OrderPaidReq) GetTradeNo() string {
@@ -340,7 +358,7 @@ func (x *OrderPaidResp) Marshal(in []byte) ([]byte, error) { return prutal.Marsh
 func (x *OrderPaidResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
 type CancelOrderReq struct {
-	CheckoutId string `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	OrderId int64 `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
 }
 
 func (x *CancelOrderReq) Reset() { *x = CancelOrderReq{} }
@@ -349,11 +367,11 @@ func (x *CancelOrderReq) Marshal(in []byte) ([]byte, error) { return prutal.Mars
 
 func (x *CancelOrderReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *CancelOrderReq) GetCheckoutId() string {
+func (x *CancelOrderReq) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
 type CancelOrderResp struct {
@@ -366,7 +384,7 @@ func (x *CancelOrderResp) Marshal(in []byte) ([]byte, error) { return prutal.Mar
 func (x *CancelOrderResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
 type GetOrderReq struct {
-	CheckoutId string `protobuf:"bytes,1,opt,name=checkout_id" json:"checkout_id,omitempty"`
+	OrderId int64 `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
 }
 
 func (x *GetOrderReq) Reset() { *x = GetOrderReq{} }
@@ -375,11 +393,46 @@ func (x *GetOrderReq) Marshal(in []byte) ([]byte, error) { return prutal.Marshal
 
 func (x *GetOrderReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *GetOrderReq) GetCheckoutId() string {
+func (x *GetOrderReq) GetOrderId() int64 {
 	if x != nil {
-		return x.CheckoutId
+		return x.OrderId
 	}
-	return ""
+	return 0
+}
+
+type GetOrderByIdWithCheckReq struct {
+	OrderId int64  `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
+	UserId  uint32 `protobuf:"varint,2,opt,name=user_id" json:"user_id,omitempty"`
+	ShopId  int64  `protobuf:"varint,3,opt,name=shop_id" json:"shop_id,omitempty"`
+}
+
+func (x *GetOrderByIdWithCheckReq) Reset() { *x = GetOrderByIdWithCheckReq{} }
+
+func (x *GetOrderByIdWithCheckReq) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *GetOrderByIdWithCheckReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
+func (x *GetOrderByIdWithCheckReq) GetOrderId() int64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *GetOrderByIdWithCheckReq) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *GetOrderByIdWithCheckReq) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
 }
 
 type GetOrderResp struct {
@@ -399,44 +452,66 @@ func (x *GetOrderResp) GetOrder() *Order {
 	return nil
 }
 
-type GetOrderByIdReq struct {
-	OrderId string `protobuf:"bytes,1,opt,name=order_id" json:"order_id,omitempty"`
+type UpdateOrderAddressReq struct {
+	OrderId int64    `protobuf:"varint,1,opt,name=order_id" json:"order_id,omitempty"`
+	UserId  uint32   `protobuf:"varint,2,opt,name=user_id" json:"user_id,omitempty"`
+	ShopId  int64    `protobuf:"varint,3,opt,name=shop_id" json:"shop_id,omitempty"`
+	Address *Address `protobuf:"bytes,4,opt,name=address" json:"address,omitempty"`
 }
 
-func (x *GetOrderByIdReq) Reset() { *x = GetOrderByIdReq{} }
+func (x *UpdateOrderAddressReq) Reset() { *x = UpdateOrderAddressReq{} }
 
-func (x *GetOrderByIdReq) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
+func (x *UpdateOrderAddressReq) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
 
-func (x *GetOrderByIdReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+func (x *UpdateOrderAddressReq) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
 
-func (x *GetOrderByIdReq) GetOrderId() string {
+func (x *UpdateOrderAddressReq) GetOrderId() int64 {
 	if x != nil {
 		return x.OrderId
 	}
-	return ""
+	return 0
 }
 
-type GetOrderByIdResp struct {
-	Order *Order `protobuf:"bytes,1,opt,name=order" json:"order,omitempty"`
-}
-
-func (x *GetOrderByIdResp) Reset() { *x = GetOrderByIdResp{} }
-
-func (x *GetOrderByIdResp) Marshal(in []byte) ([]byte, error) { return prutal.MarshalAppend(in, x) }
-
-func (x *GetOrderByIdResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
-
-func (x *GetOrderByIdResp) GetOrder() *Order {
+func (x *UpdateOrderAddressReq) GetUserId() uint32 {
 	if x != nil {
-		return x.Order
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *UpdateOrderAddressReq) GetShopId() int64 {
+	if x != nil {
+		return x.ShopId
+	}
+	return 0
+}
+
+func (x *UpdateOrderAddressReq) GetAddress() *Address {
+	if x != nil {
+		return x.Address
 	}
 	return nil
 }
 
+type UpdateOrderAddressResp struct {
+}
+
+func (x *UpdateOrderAddressResp) Reset() { *x = UpdateOrderAddressResp{} }
+
+func (x *UpdateOrderAddressResp) Marshal(in []byte) ([]byte, error) {
+	return prutal.MarshalAppend(in, x)
+}
+
+func (x *UpdateOrderAddressResp) Unmarshal(in []byte) error { return prutal.Unmarshal(in, x) }
+
 type OrderService interface {
 	PlaceOrder(ctx context.Context, req *PlaceOrderReq) (res *PlaceOrderResp, err error)
 	ListOrder(ctx context.Context, req *ListOrderReq) (res *ListOrderResp, err error)
+	ListOrderByUserAndShop(ctx context.Context, req *ListOrderByUserAndShopReq) (res *ListOrderResp, err error)
 	MarkOrderPaid(ctx context.Context, req *OrderPaidReq) (res *OrderPaidResp, err error)
-	GetOrderByCheckoutId(ctx context.Context, req *GetOrderReq) (res *GetOrderResp, err error)
-	GetOrderById(ctx context.Context, req *GetOrderByIdReq) (res *GetOrderByIdResp, err error)
+	GetOrderById(ctx context.Context, req *GetOrderReq) (res *GetOrderResp, err error)
+	GetOrderByIdWithCheck(ctx context.Context, req *GetOrderByIdWithCheckReq) (res *GetOrderResp, err error)
+	UpdateOrderAddress(ctx context.Context, req *UpdateOrderAddressReq) (res *UpdateOrderAddressResp, err error)
 }

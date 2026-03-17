@@ -16,41 +16,51 @@ package main
 
 import (
 	"context"
-
 	"github.com/cloudwego/biz-demo/gomall/app/order/biz/service"
 	order "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order"
 )
 
 // OrderServiceImpl implements the last service interface defined in the IDL.
-type OrderServiceImpl struct{}
+type OrderServiceImpl struct {
+	placeOrderService  *service.PlaceOrderService
+	updateOrderService *service.UpdateOrderService
+	getOrderService    *service.GetOrderService
+}
 
 // PlaceOrder implements the OrderServiceImpl interface.
 func (s *OrderServiceImpl) PlaceOrder(ctx context.Context, req *order.PlaceOrderReq) (resp *order.PlaceOrderResp, err error) {
-	resp, err = service.NewPlaceOrderService(ctx).Run(req)
-
+	resp, err = s.placeOrderService.PlaceOrder(ctx, req)
 	return resp, err
 }
 
 // ListOrder implements the OrderServiceImpl interface.
 func (s *OrderServiceImpl) ListOrder(ctx context.Context, req *order.ListOrderReq) (resp *order.ListOrderResp, err error) {
-	resp, err = service.NewListOrderService(ctx).Run(req)
+	resp, err = s.getOrderService.ListOrder(ctx, req)
+	return resp, err
+}
 
+func (s *OrderServiceImpl) ListOrderByUserAndShop(ctx context.Context, req *order.ListOrderByUserAndShopReq) (resp *order.ListOrderResp, err error) {
+	resp, err = s.getOrderService.ListOrderByUserAndShop(ctx, req)
 	return resp, err
 }
 
 // MarkOrderPaid implements the OrderServiceImpl interface.
 func (s *OrderServiceImpl) MarkOrderPaid(ctx context.Context, req *order.OrderPaidReq) (resp *order.OrderPaidResp, err error) {
-	resp, err = service.NewMarkOrderPaidService(ctx).Run(req)
-
+	resp, err = s.updateOrderService.MarkOrderPaid(ctx, req)
 	return resp, err
 }
 
-func (s *OrderServiceImpl) GetOrderByCheckoutId(ctx context.Context, req *order.GetOrderReq) (resp *order.GetOrderResp, err error) {
-	resp, err = service.NewGetOrderService(ctx).GetByCheckoutId(req)
+func (s *OrderServiceImpl) GetOrderById(ctx context.Context, req *order.GetOrderReq) (resp *order.GetOrderResp, err error) {
+	resp, err = s.getOrderService.GetByOrderId(ctx, req)
 	return resp, err
 }
 
-func (s *OrderServiceImpl) GetOrderById(ctx context.Context, req *order.GetOrderByIdReq) (resp *order.GetOrderByIdResp, err error) {
-	resp, err = service.NewGetOrderService(ctx).GetByOrderId(req)
+func (s *OrderServiceImpl) GetOrderByIdWithCheck(ctx context.Context, req *order.GetOrderByIdWithCheckReq) (resp *order.GetOrderResp, err error) {
+	resp, err = s.getOrderService.GetByOrderIdWithCheck(ctx, req)
+	return resp, err
+}
+
+func (s *OrderServiceImpl) UpdateOrderAddress(ctx context.Context, req *order.UpdateOrderAddressReq) (resp *order.UpdateOrderAddressResp, err error) {
+	resp, err = s.updateOrderService.UpdateOrderAddress(ctx, req)
 	return resp, err
 }

@@ -20,5 +20,5 @@ func GetUserIdFromCtx(ctx context.Context) uint32 {
 	if ctx.Value(UserIdKey) == nil {
 		return 0
 	}
-	return ctx.Value(UserIdKey).(uint32)
+	return uint32(ctx.Value(UserIdKey).(int32))
 }

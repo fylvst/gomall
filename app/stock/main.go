@@ -16,8 +16,9 @@ package main
 
 import (
 	"context"
-	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal/mysql"
+	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/dal/redis"
+	"github.com/cloudwego/biz-demo/gomall/app/stock/biz/service"
 	"github.com/cloudwego/biz-demo/gomall/app/stock/infra/mq"
 	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock/stockservice"
@@ -40,6 +41,27 @@ import (
 
 var serviceName string
 
+func initServices() (*StockServiceImpl, *mq.StockConsumer) {
+	is := service.NewInventoryService(mysql.GetDB(), redis.GetClient())
+	err := is.WarmUpInventory(context.Background())
+	if err != nil {
+		panic(err)
+	}
+	is.StartInventorySync(context.Background())
+	confirmDeductService := service.NewConfirmDeductService(is)
+	rollbackDeductService := service.NewRollbackDeductService(is)
+	return &StockServiceImpl{
+			getStockService:       service.NewGetStockService(is),
+			deductStockService:    service.NewDeductStockService(is),
+			confirmDeductService:  confirmDeductService,
+			rollbackDeductService: rollbackDeductService,
+		}, mq.NewStockConsumer(conf.GetConf().Kafka.Brokers,
+			config_contract.GetConf().Kafka.Consumer.InventoryGroupId,
+			[]string{config_contract.GetConf().Kafka.Topic.ConfirmDeduct, config_contract.GetConf().Kafka.Topic.RollbackDeduct},
+			confirmDeductService,
+			rollbackDeductService)
+}
+
 func main() {
 	_ = godotenv.Load()
 	serviceName = conf.GetConf().Kitex.Service
@@ -52,28 +74,33 @@ func main() {
 	mtl.InitTracing(serviceName)
 	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
 	config_contract.InitConf("../../common/config-contract/conf.yaml")
-	dal.Init()
 	opts := kitexInit()
 
-	//初始化kafka消费者
-	stockConsumer := mq.NewStockConsumer(conf.GetConf().Kafka.Brokers,
-		config_contract.GetConf().Kafka.Consumer.InventoryGroupId,
-		[]string{config_contract.GetConf().Kafka.Topic.ConfirmDeduct, config_contract.GetConf().Kafka.Topic.RollbackDeduct}, mysql.DB)
+	stockService, stockConsumer := initServices()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	go stockConsumer.Start(ctx)
 
-	svr := stockservice.NewServer(new(StockServiceImpl), opts...)
-	err := svr.Run()
-	if err != nil {
-		klog.Error(err.Error())
-	}
+	svr := stockservice.NewServer(stockService, opts...)
+	go func() {
+		if err := svr.Run(); err != nil {
+			klog.Errorf("stock server exit: %v", err)
+		}
+	}()
 
+	// ---------- Signal handling ----------
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+
+	klog.Infof("shutdown signal received")
+
+	// ---------- graceful shutdown ----------
 	cancel()
 	stockConsumer.Close()
-	klog.Infof("order service exit")
+	svr.Stop()
+
+	klog.Infof("stock service exit")
 }
 
 func kitexInit() (opts []server.Option) {

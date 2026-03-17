@@ -22,3 +22,9 @@ redis:
   username: ""
   password: ""
   db: 0
+
+rocketmq:
+  name_server: "127.0.0.1:9876"
+  group: "order_group"
+  topic:
+    order_timeout: "order_timeout_cancel"

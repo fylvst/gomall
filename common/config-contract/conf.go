@@ -18,6 +18,7 @@ type Config struct {
 	Kafka  Kafka  `json:"kafka"`
 	AliPay AliPay `yaml:"alipay"`
 }
+
 type Kafka struct {
 	Topic    TopicConfig   `yaml:"topic"`
 	Consumer ConsumerGroup `yaml:"consumer"`
@@ -25,14 +26,18 @@ type Kafka struct {
 
 type TopicConfig struct {
 	OrderCreate    string `yaml:"order_create"`
+	OrderOutboxCDC string `yaml:"order_outbox_cdc"`
 	OrderPaid      string `yaml:"order_paid"`
 	OrderCancel    string `yaml:"order_cancel"`
+	OrderCreated   string `yaml:"order_created"`
+	OrderTimeout   string `yaml:"order_timeout"`
 	EmptyCart      string `yaml:"empty_cart"`
 	PaymentSuccess string `yaml:"payment_success"`
 	PaymentFailed  string `yaml:"payment_failed"`
 	InventoryLock  string `yaml:"inventory_lock"`
 	RollbackDeduct string `yaml:"rollback_deduct"`
 	ConfirmDeduct  string `yaml:"confirm_deduct"`
+	ProductEvent   string `yaml:"product_event"`
 }
 
 type ConsumerGroup struct {
@@ -40,6 +45,8 @@ type ConsumerGroup struct {
 	PaymentGroupId   string `yaml:"payment_group_id"`
 	InventoryGroupId string `yaml:"inventory_group_id"`
 	CartGroupId      string `yaml:"cart_group_id"`
+	ProductGroupId   string `yaml:"product_group_id"`
+	CheckoutGroupId  string `yaml:"checkout_group_id"`
 }
 
 type AliPay struct {
@@ -68,6 +75,7 @@ func InitConf(confFileRelPath string) {
 	}
 	pretty.Printf("%+v\n", conf)
 }
+
 func GetConf() *Config {
 	return conf
 }

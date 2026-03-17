@@ -12,7 +12,7 @@ import (
 )
 
 func TestProductQuery(t *testing.T) {
-	product, err := dal.NewCachedProductQuery(dal.NewProductQuery(context.Background(), mysql.DB), redis.RedisClient).GetById(3)
+	product, err := dal.NewCachedProductQuery(dal.NewProductQuery(mysql.GetDB()), redis.GetClient(), dal.GetSf()).GetById(context.Background(), 3)
 	if err != nil {
 		panic(err)
 	}
@@ -22,7 +22,7 @@ func TestProductQuery(t *testing.T) {
 func TestGetFromRedis(t *testing.T) {
 	cacheKey := fmt.Sprintf("%s_%s_%d", "cloudwego_shop", "product_by_id", 3)
 	fmt.Println(cacheKey)
-	res := redis.RedisClient.Get(context.Background(), cacheKey)
+	res := redis.GetClient().Get(context.Background(), cacheKey)
 	if res.Err() != nil {
 		panic(res.Err())
 	}

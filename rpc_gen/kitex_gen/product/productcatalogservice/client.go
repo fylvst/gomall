@@ -13,8 +13,10 @@ import (
 type Client interface {
 	ListProducts(ctx context.Context, Req *product.ListProductsReq, callOptions ...callopt.Option) (r *product.ListProductsResp, err error)
 	GetProduct(ctx context.Context, Req *product.GetProductReq, callOptions ...callopt.Option) (r *product.GetProductResp, err error)
+	BatchGetProduct(ctx context.Context, Req *product.BatchGetProductReq, callOptions ...callopt.Option) (r *product.BatchGetProductResp, err error)
 	SearchProducts(ctx context.Context, Req *product.SearchProductsReq, callOptions ...callopt.Option) (r *product.SearchProductsResp, err error)
 	Add(ctx context.Context, Req *product.AddProductReq, callOptions ...callopt.Option) (r *product.AddProductResp, err error)
+	Update(ctx context.Context, Req *product.UpdateProductReq, callOptions ...callopt.Option) (r *product.UpdateProductResp, err error)
 }
 
 // NewClient creates a client for the service defined in IDL.
@@ -56,6 +58,11 @@ func (p *kProductCatalogServiceClient) GetProduct(ctx context.Context, Req *prod
 	return p.kClient.GetProduct(ctx, Req)
 }
 
+func (p *kProductCatalogServiceClient) BatchGetProduct(ctx context.Context, Req *product.BatchGetProductReq, callOptions ...callopt.Option) (r *product.BatchGetProductResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.BatchGetProduct(ctx, Req)
+}
+
 func (p *kProductCatalogServiceClient) SearchProducts(ctx context.Context, Req *product.SearchProductsReq, callOptions ...callopt.Option) (r *product.SearchProductsResp, err error) {
 	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
 	return p.kClient.SearchProducts(ctx, Req)
@@ -64,4 +71,9 @@ func (p *kProductCatalogServiceClient) SearchProducts(ctx context.Context, Req *
 func (p *kProductCatalogServiceClient) Add(ctx context.Context, Req *product.AddProductReq, callOptions ...callopt.Option) (r *product.AddProductResp, err error) {
 	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
 	return p.kClient.Add(ctx, Req)
+}
+
+func (p *kProductCatalogServiceClient) Update(ctx context.Context, Req *product.UpdateProductReq, callOptions ...callopt.Option) (r *product.UpdateProductResp, err error) {
+	ctx = client.NewCtxWithCallOptions(ctx, callOptions)
+	return p.kClient.Update(ctx, Req)
 }

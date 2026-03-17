@@ -18,7 +18,7 @@ message CreditCardInfo {
 
 message ChargeReq {
   float amount = 1;
-  string checkout_id = 2;
+  int64 order_id = 2;
   uint32 user_id = 3;
   string subject = 4;
 }

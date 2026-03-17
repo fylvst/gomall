@@ -17,29 +17,67 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/cloudwego/biz-demo/gomall/app/order/biz/dal/mysql"
-	"github.com/cloudwego/biz-demo/gomall/app/order/infra/mq/consumer"
-	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"net"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 
-	"github.com/cloudwego/biz-demo/gomall/common/serversuite"
-	"gopkg.in/natefinch/lumberjack.v2"
-
-	"github.com/cloudwego/biz-demo/gomall/app/order/biz/dal"
+	"github.com/cloudwego/biz-demo/gomall/app/order/biz/dal/mysql"
+	"github.com/cloudwego/biz-demo/gomall/app/order/biz/dal/redis"
+	"github.com/cloudwego/biz-demo/gomall/app/order/biz/service"
 	"github.com/cloudwego/biz-demo/gomall/app/order/conf"
+	"github.com/cloudwego/biz-demo/gomall/app/order/infra/mq/consumer"
+	"github.com/cloudwego/biz-demo/gomall/app/order/infra/mq/producer"
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
+	"github.com/cloudwego/biz-demo/gomall/common/idgen"
 	"github.com/cloudwego/biz-demo/gomall/common/mtl"
+	"github.com/cloudwego/biz-demo/gomall/common/serversuite"
 	"github.com/cloudwego/biz-demo/gomall/common/utils"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order/orderservice"
 	"github.com/cloudwego/kitex/pkg/klog"
 	"github.com/cloudwego/kitex/server"
 	"github.com/joho/godotenv"
+	redis1 "github.com/redis/go-redis/v9"
+	"gopkg.in/natefinch/lumberjack.v2"
+	"gorm.io/gorm"
 )
 
 var serviceName string
+
+func normalizeRocketMQNameServer(raw string) string {
+	addr := strings.TrimSpace(raw)
+	if addr == "" {
+		return "127.0.0.1:9876"
+	}
+	addr = strings.ReplaceAll(addr, "localhost:", "127.0.0.1:")
+	if addr == "localhost" {
+		return "127.0.0.1"
+	}
+	return addr
+}
+
+func initServices(db *gorm.DB, redisCli *redis1.Client, idGen service.IDGenerator) (*OrderServiceImpl, *consumer.OrderConsumer) {
+	orderProducer := producer.NewOrderProducer(conf.GetConf().Kafka.Brokers)
+	nameServer := normalizeRocketMQNameServer(conf.GetConf().RocketMQ.NameServer)
+	delayproducer, err := producer.NewDelayProducer(nameServer)
+	if err != nil {
+		panic(fmt.Errorf("init delay producer failed with name_server=%q: %w", nameServer, err))
+	}
+	updateService := service.NewUpdateOrderService(db, orderProducer)
+	createService := service.NewPlaceOrderService(db, idGen, orderProducer, delayproducer, redisCli)
+	return &OrderServiceImpl{
+			placeOrderService:  createService,
+			updateOrderService: updateService,
+			getOrderService:    service.NewGetOrderService(db),
+		}, consumer.NewOrderConsumer(conf.GetConf().Kafka.Brokers,
+			config_contract.GetConf().Kafka.Consumer.OrderGroupId,
+			[]string{
+				config_contract.GetConf().Kafka.Topic.OrderCreate,
+				config_contract.GetConf().Kafka.Topic.OrderOutboxCDC,
+				config_contract.GetConf().Kafka.Topic.OrderPaid,
+				config_contract.GetConf().Kafka.Topic.OrderCancel}, updateService, createService)
+}
 
 func main() {
 	_ = godotenv.Load()
@@ -53,36 +91,38 @@ func main() {
 	mtl.InitTracing(serviceName)
 	mtl.InitMetric(serviceName, conf.GetConf().Kitex.MetricsPort, conf.GetConf().Registry.RegistryAddress[0])
 	config_contract.InitConf("../../common/config-contract/conf.yaml")
-	dal.Init()
+	idGen, err := idgen.NewSnowflake(int64(1))
+	if err != nil {
+		panic(err)
+	}
 	opts := kitexInit()
 
 	fmt.Printf("group id:%s\n", config_contract.GetConf().Kafka.Consumer.OrderGroupId)
-	//初始化kafka消费者
-	orderConsumer := consumer.NewOrderConsumer(conf.GetConf().Kafka.Brokers,
-		config_contract.GetConf().Kafka.Consumer.OrderGroupId,
-		[]string{
-			config_contract.GetConf().Kafka.Topic.OrderCreate,
-			config_contract.GetConf().Kafka.Topic.OrderPaid,
-			config_contract.GetConf().Kafka.Topic.OrderCancel}, mysql.DB)
+
+	orderService, orderConsumer := initServices(mysql.GetDB(), redis.GetRedisClient(), idGen)
+	svr := orderservice.NewServer(orderService, opts...)
+	go func() {
+		if err := svr.Run(); err != nil {
+			klog.Errorf("order server exit: %v", err)
+		}
+	}()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	go orderConsumer.Start(ctx)
-
-	svr := orderservice.NewServer(new(OrderServiceImpl), opts...)
-	err := svr.Run()
-	if err != nil {
-		klog.Error(err.Error())
-	}
-
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+
+	klog.Infof("shutdown signal received")
+
 	cancel()
 	orderConsumer.Close()
+	svr.Stop()
+
 	klog.Infof("order service exit")
 }
 
 func kitexInit() (opts []server.Option) {
-	// address
 	address := conf.GetConf().Kitex.Address
 	if strings.HasPrefix(address, ":") {
 		localIp := utils.MustGetLocalIPv4()

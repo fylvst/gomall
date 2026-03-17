@@ -10,9 +10,11 @@ option go_package = "order";
 service OrderService {
   rpc PlaceOrder(PlaceOrderReq) returns (PlaceOrderResp) {}
   rpc ListOrder(ListOrderReq) returns (ListOrderResp) {}
+  rpc ListOrderByUserAndShop(ListOrderByUserAndShopReq) returns (ListOrderResp) {}
   rpc MarkOrderPaid(OrderPaidReq) returns (OrderPaidResp) {}
-  rpc GetOrderByCheckoutId(GetOrderReq) returns (GetOrderResp) {}
-  rpc GetOrderById(GetOrderByIdReq) returns (GetOrderByIdResp) {}
+  rpc GetOrderById(GetOrderReq) returns (GetOrderResp) {}
+  rpc GetOrderByIdWithCheck(GetOrderByIdWithCheckReq) returns (GetOrderResp) {}
+  rpc UpdateOrderAddress(UpdateOrderAddressReq) returns (UpdateOrderAddressResp) {}
 }
 
 message Address {
@@ -29,8 +31,7 @@ message PlaceOrderReq {
 
   Address address = 3;
   string email = 4;
-  string checkout_id = 5;
-  repeated OrderItem order_items = 6;
+  repeated OrderItem order_items = 7;
 }
 
 message OrderItem {
@@ -38,12 +39,8 @@ message OrderItem {
   float cost = 2;
 }
 
-message OrderResult {
-  string order_id = 1;
-}
-
 message PlaceOrderResp {
-  OrderResult order = 1;
+  int64 order_id = 1;
 }
 
 message ListOrderReq {
@@ -52,9 +49,16 @@ message ListOrderReq {
   int32 pageSize = 3;
 }
 
+message ListOrderByUserAndShopReq {
+  uint32 user_id = 1;
+  int64 shop_id = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
 message Order {
   repeated OrderItem order_items = 1;
-  string order_id = 2;
+  int64 order_id = 2;
   uint32 user_id = 3;
   string user_currency = 4;
   Address address = 5;
@@ -69,30 +73,37 @@ message ListOrderResp {
 }
 
 message OrderPaidReq {
-  string checkout_id = 1;
+  int64 order_id = 1;
   string trade_no = 2;
 }
 
 message OrderPaidResp {}
 
 message CancelOrderReq {
-  string checkout_id = 1;
+  int64 order_id = 1;
 }
 
 message CancelOrderResp {}
 
 message GetOrderReq {
-  string checkout_id = 1;
+  int64 order_id = 1;
+}
+
+message GetOrderByIdWithCheckReq {
+  int64 order_id = 1;
+  uint32 user_id = 2;
+  int64 shop_id = 3;
 }
 
 message GetOrderResp {
   Order order = 1;
 }
 
-message GetOrderByIdReq {
-  string order_id = 1;
+message UpdateOrderAddressReq {
+  int64 order_id = 1;
+  uint32 user_id = 2;
+  int64 shop_id = 3;
+  Address address = 4;
 }
 
-message GetOrderByIdResp {
-  Order order = 1;
-}
+message UpdateOrderAddressResp {}
