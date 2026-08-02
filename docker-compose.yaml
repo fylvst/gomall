@@ -96,15 +96,16 @@ services:
       - zookeeper
     ports:
       - "9092:9092"
+      - "9093:9093"
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       # 必须包含映射关系，否则脚本检查会失败
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
-      # 监听所有网卡
-      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092
-      # 核心：告知客户端如何连接
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,MINIKUBE:PLAINTEXT
+      # 监听所有网卡 — MINIKUBE listener for minikube pods
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,MINIKUBE://0.0.0.0:9093
+      # 核心：告知客户端如何连接 — MINIKUBE advertises host.minikube.internal
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092,MINIKUBE://host.minikube.internal:9093
       # 指定 Broker 之间通信使用的监听器
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       # 即使是单机版，这两个参数也能提高稳定性

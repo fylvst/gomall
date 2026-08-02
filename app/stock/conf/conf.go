@@ -33,12 +33,19 @@ var (
 type Config struct {
 	Env      string
 	Kitex    Kitex    `yaml:"kitex"`
+	Limit    Limit    `yaml:"limit"`
 	MySQL    MySQL    `yaml:"mysql"`
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
 	// Centralized Config Server
 	ConfigServer ConfigServer `yaml:"configServer"`
 	Kafka        Kafka        `yaml:"kafka"`
+}
+
+type Limit struct {
+	Rate            int `yaml:"rate"`
+	Burst           int `yaml:"burst"`
+	ConnectionLimit int `yaml:"connectionlimit"`
 }
 
 type Kafka struct {

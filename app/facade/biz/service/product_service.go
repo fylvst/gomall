@@ -32,6 +32,10 @@ func (p *ProductService) SearchProducts(req *product2.SearchProductsReq) ([]*pro
 		Page:     req.Page,
 		PageSize: req.PageSize,
 		Query:    req.Q,
+		Name:     req.Name,
+		Brand:    req.Brand,
+		MinPrice: req.MinPrice,
+		MaxPrice: req.MaxPrice,
 	})
 	if err != nil {
 		return nil, 0, err

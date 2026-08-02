@@ -77,6 +77,10 @@ type SearchProductsReq struct {
 	Page     int32  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty" query:"page"`
 	PageSize int32  `protobuf:"varint,2,opt,name=pageSize,proto3" json:"pageSize,omitempty" query:"page_size"`
 	Q        string `protobuf:"bytes,3,opt,name=q,proto3" json:"q,omitempty" query:"q"`
+	Name     string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty" query:"name"`
+	Brand    string `protobuf:"bytes,5,opt,name=brand,proto3" json:"brand,omitempty" query:"brand"`
+	MinPrice float32 `protobuf:"fixed32,6,opt,name=min_price,json=minPrice,proto3" json:"min_price,omitempty" query:"min_price"`
+	MaxPrice float32 `protobuf:"fixed32,7,opt,name=max_price,json=maxPrice,proto3" json:"max_price,omitempty" query:"max_price"`
 }
 
 func (x *SearchProductsReq) Reset() {
@@ -130,6 +134,34 @@ func (x *SearchProductsReq) GetQ() string {
 		return x.Q
 	}
 	return ""
+}
+
+func (x *SearchProductsReq) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SearchProductsReq) GetBrand() string {
+	if x != nil {
+		return x.Brand
+	}
+	return ""
+}
+
+func (x *SearchProductsReq) GetMinPrice() float32 {
+	if x != nil {
+		return x.MinPrice
+	}
+	return 0
+}
+
+func (x *SearchProductsReq) GetMaxPrice() float32 {
+	if x != nil {
+		return x.MaxPrice
+	}
+	return 0
 }
 
 type ListProductsReq struct {

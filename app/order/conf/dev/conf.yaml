@@ -38,3 +38,8 @@ rocketmq:
   group: "order_group"
   topic:
     order_timeout: "order_timeout_cancel"
+
+limit:
+  rate: 100
+  burst: 200
+  connectionlimit: 1000

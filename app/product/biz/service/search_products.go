@@ -29,6 +29,6 @@ func NewSearchProductsService(esProductQuery *dal.ESProductQuery) *SearchProduct
 
 // Run create note info
 func (s *SearchProductsService) Search(ctx context.Context, req *product.SearchProductsReq) (resp *product.SearchProductsResp, err error) {
-	p, total, err := s.esProductQuery.SearchProduct(ctx, req.Query, int(req.Page), int(req.PageSize))
+	p, total, err := s.esProductQuery.SearchProduct(ctx, req)
 	return &product.SearchProductsResp{Results: p, Total: total}, err
 }

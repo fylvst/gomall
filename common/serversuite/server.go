@@ -15,8 +15,6 @@
 package serversuite
 
 import (
-	"os"
-
 	"github.com/cloudwego/biz-demo/gomall/common/mtl"
 	"github.com/cloudwego/kitex/pkg/klog"
 	"github.com/cloudwego/kitex/pkg/rpcinfo"
@@ -28,11 +26,15 @@ import (
 	prometheus "github.com/kitex-contrib/monitor-prometheus"
 	"github.com/kitex-contrib/obs-opentelemetry/tracing"
 	registryconsul "github.com/kitex-contrib/registry-consul"
+	"os"
 )
 
 type CommonServerSuite struct {
 	CurrentServiceName string
 	RegistryAddr       string
+	Rate               int
+	Burst              int
+	Limit              int
 }
 
 func (s CommonServerSuite) Options() []server.Option {
@@ -67,7 +69,9 @@ func (s CommonServerSuite) Options() []server.Option {
 		}),
 		server.WithSuite(tracing.NewServerSuite()),
 		server.WithTracer(prometheus.NewServerTracer("", "", prometheus.WithDisableServer(true), prometheus.WithRegistry(mtl.Registry))),
-		server.WithMiddleware(LoggingMiddleware()),
+		//server.WithMiddleware(LoggingMiddleware()),
+		//server.WithQPSLimiter(newQPSLimiter(rate.Limit(s.Rate), s.Burst)),
+		//server.WithConnectionLimiter(newConnectionLimiter(s.Limit)),
 	)
 
 	return opts

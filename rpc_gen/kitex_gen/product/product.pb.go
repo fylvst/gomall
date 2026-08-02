@@ -53,6 +53,7 @@ type Product struct {
 	Price       float32  `protobuf:"fixed32,8,opt,name=price" json:"price,omitempty"`
 	Procity     string   `protobuf:"bytes,9,opt,name=procity" json:"procity,omitempty"`
 	RealSales   int32    `protobuf:"varint,10,opt,name=realSales" json:"realSales,omitempty"`
+	Version     int64    `protobuf:"varint,11,opt,name=version" json:"version,omitempty"`
 }
 
 func (x *Product) Reset() { *x = Product{} }
@@ -127,6 +128,13 @@ func (x *Product) GetProcity() string {
 func (x *Product) GetRealSales() int32 {
 	if x != nil {
 		return x.RealSales
+	}
+	return 0
+}
+
+func (x *Product) GetVersion() int64 {
+	if x != nil {
+		return x.Version
 	}
 	return 0
 }
@@ -301,6 +309,10 @@ type SearchProductsReq struct {
 	Page     int32  `protobuf:"varint,1,opt,name=page" json:"page,omitempty"`
 	PageSize int32  `protobuf:"varint,2,opt,name=pageSize" json:"pageSize,omitempty"`
 	Query    string `protobuf:"bytes,3,opt,name=query" json:"query,omitempty"`
+	Name     string `protobuf:"bytes,4,opt,name=name" json:"name,omitempty"`
+	Brand    string `protobuf:"bytes,5,opt,name=brand" json:"brand,omitempty"`
+	MinPrice float32 `protobuf:"fixed32,6,opt,name=min_price,json=minPrice" json:"min_price,omitempty"`
+	MaxPrice float32 `protobuf:"fixed32,7,opt,name=max_price,json=maxPrice" json:"max_price,omitempty"`
 }
 
 func (x *SearchProductsReq) Reset() { *x = SearchProductsReq{} }
@@ -328,6 +340,34 @@ func (x *SearchProductsReq) GetQuery() string {
 		return x.Query
 	}
 	return ""
+}
+
+func (x *SearchProductsReq) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SearchProductsReq) GetBrand() string {
+	if x != nil {
+		return x.Brand
+	}
+	return ""
+}
+
+func (x *SearchProductsReq) GetMinPrice() float32 {
+	if x != nil {
+		return x.MinPrice
+	}
+	return 0
+}
+
+func (x *SearchProductsReq) GetMaxPrice() float32 {
+	if x != nil {
+		return x.MaxPrice
+	}
+	return 0
 }
 
 type SearchProductsResp struct {
@@ -470,6 +510,7 @@ type UpdateProductReq struct {
 	Price       *wrapperspb.FloatValue  `protobuf:"bytes,6,opt,name=price" json:"price,omitempty"`
 	Procity     *wrapperspb.StringValue `protobuf:"bytes,7,opt,name=procity" json:"procity,omitempty"`
 	RealSales   *wrapperspb.Int32Value  `protobuf:"bytes,8,opt,name=real_sales" json:"real_sales,omitempty"`
+	Version     *wrapperspb.Int64Value  `protobuf:"bytes,9,opt,name=version" json:"version,omitempty"`
 }
 
 func (x *UpdateProductReq) Reset() { *x = UpdateProductReq{} }
@@ -530,6 +571,13 @@ func (x *UpdateProductReq) GetProcity() *wrapperspb.StringValue {
 func (x *UpdateProductReq) GetRealSales() *wrapperspb.Int32Value {
 	if x != nil {
 		return x.RealSales
+	}
+	return nil
+}
+
+func (x *UpdateProductReq) GetVersion() *wrapperspb.Int64Value {
+	if x != nil {
+		return x.Version
 	}
 	return nil
 }

@@ -36,8 +36,15 @@ type Config struct {
 	MySQL    MySQL    `yaml:"mysql"`
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
+	Limit    Limit    `yaml:"limit"`
 	Kafka    Kafka    `yaml:"kafka"`
 	RocketMQ RocketMQ `yaml:"rocketmq"`
+}
+
+type Limit struct {
+	Rate            int `yaml:"rate"`
+	Burst           int `yaml:"burst"`
+	ConnectionLimit int `yaml:"connectionlimit"`
 }
 
 type RocketMQ struct {

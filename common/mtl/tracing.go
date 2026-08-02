@@ -16,6 +16,8 @@ package mtl
 
 import (
 	"context"
+	"net/url"
+	"os"
 
 	"github.com/cloudwego/kitex/server"
 	"go.opentelemetry.io/otel"
@@ -28,7 +30,19 @@ import (
 var TracerProvider *tracesdk.TracerProvider
 
 func InitTracing(serviceName string) {
-	exporter, err := otlptracegrpc.New(context.Background())
+	// Resolve OTLP endpoint:
+	//   - K8s:  OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4317
+	//   - Local: defaults to localhost:4317
+	endpoint := "localhost:4317"
+	if ep := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"); ep != "" {
+		if u, err := url.Parse(ep); err == nil && u.Host != "" {
+			endpoint = u.Host
+		}
+	}
+
+	exporter, err := otlptracegrpc.New(context.Background(),
+		otlptracegrpc.WithEndpoint(endpoint),
+	)
 	if err != nil {
 		panic(err)
 	}

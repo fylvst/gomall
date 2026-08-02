@@ -4,12 +4,13 @@ package main
 
 import (
 	"context"
+	sentinel "github.com/alibaba/sentinel-golang/api"
+	"github.com/alibaba/sentinel-golang/core/flow"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/conf"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/mtl"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/pay"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/rpc"
-	"github.com/cloudwego/biz-demo/gomall/app/facade/middleware"
 	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/middlewares/server/recovery"
@@ -21,14 +22,16 @@ import (
 	hertzotelprovider "github.com/hertz-contrib/obs-opentelemetry/provider"
 	hertzoteltracing "github.com/hertz-contrib/obs-opentelemetry/tracing"
 	"github.com/hertz-contrib/pprof"
-	"github.com/hertz-contrib/sessions"
-	"github.com/hertz-contrib/sessions/redis"
 	"github.com/joho/godotenv"
 	oteltrace "go.opentelemetry.io/otel/trace"
-	"os"
+	"log"
+	"net/http"
+	_ "net/http/pprof"
+	"runtime"
 )
 
 func main() {
+	runtime.SetBlockProfileRate(1000)
 	_ = godotenv.Load()
 
 	config_contract.InitConf("../../common/config-contract/conf.yaml")
@@ -36,6 +39,7 @@ func main() {
 	rpc.InitClient()
 	dal.Init()
 	pay.Init()
+	//initSentinel()
 	address := conf.GetConf().Hertz.Address
 
 	p := hertzotelprovider.NewOpenTelemetryProvider(
@@ -57,11 +61,25 @@ func main() {
 	),
 		tracer,
 	)
-
-	h.Use(hertzoteltracing.ServerMiddleware(cfg), middleware.RequestLoggerMiddleware())
+	h.Use(hertzoteltracing.ServerMiddleware(cfg))
+	//h.Use(hertzoteltracing.ServerMiddleware(cfg), middleware.RequestLoggerMiddleware())
+	//h.Use(hertzSentinel.SentinelServerMiddleware(
+	//	hertzSentinel.WithServerResourceExtractor(func(c context.Context, ctx *app.RequestContext) string {
+	//		return "server_test"
+	//	}),
+	//	hertzSentinel.WithServerBlockFallback(func(c context.Context, ctx *app.RequestContext) {
+	//		ctx.AbortWithStatusJSON(400, model.Response{
+	//			Code:    400,
+	//			Message: "too many requests",
+	//		})
+	//	}),
+	//))
 	registerMiddleware(h)
 	register(h)
 
+	go func() {
+		_ = http.ListenAndServe("localhost:6060", nil)
+	}()
 	h.Spin()
 }
 
@@ -78,24 +96,43 @@ func registerMiddleware(h *server.Hertz) {
 		AllowCredentials: true, // 如果前端需要带 cookie 或 auth 头
 	}))
 
-	store, err := redis.NewStore(100, "tcp", conf.GetConf().Redis.Address, "", []byte(os.Getenv("SESSION_SECRET")))
-	if err != nil {
-		panic(err)
+	//store, err := redis.NewStore(100, "tcp", conf.GetConf().Redis.Address, "", []byte(os.Getenv("SESSION_SECRET")))
+	//	if err != nil {
+	//		panic(err)
+	//	}
+	//	store.Options(sessions.Options{MaxAge: 86400, Path: "/"})
+	//	rs, err := redis.GetRedisStore(store)
+	//	if err == nil {
+	//		rs.SetSerializer(sessions.JSONSerializer{})
+	//		h.Use(sessions.New("my-shop", store))
+
+	if conf.GetConf().Hertz.EnableGzip {
+		h.Use(gzip.Gzip(gzip.DefaultCompression))
 	}
-	store.Options(sessions.Options{MaxAge: 86400, Path: "/"})
-	rs, err := redis.GetRedisStore(store)
-	if err == nil {
-		rs.SetSerializer(sessions.JSONSerializer{})
-		h.Use(sessions.New("my-shop", store))
 
-		if conf.GetConf().Hertz.EnableGzip {
-			h.Use(gzip.Gzip(gzip.DefaultCompression))
-		}
+	if conf.GetConf().Hertz.EnableAccessLog {
+		h.Use(accesslog.New())
+	}
+	h.Use(recovery.Recovery())
+	// }
+}
 
-		if conf.GetConf().Hertz.EnableAccessLog {
-			h.Use(accesslog.New())
-		}
-		h.Use(recovery.Recovery())
-		h.OnShutdown = append(h.OnShutdown, mtl.Hooks...)
+func initSentinel() {
+	err := sentinel.InitDefault()
+	if err != nil {
+		log.Fatalf("Unexpected error: %+v", err)
+	}
+	_, err = flow.LoadRules([]*flow.Rule{
+		{
+			Resource:               "server_test",
+			Threshold:              0.0,
+			TokenCalculateStrategy: flow.Direct,
+			ControlBehavior:        flow.Reject,
+			StatIntervalInMs:       1000,
+		},
+	})
+	if err != nil {
+		log.Fatalf("Unexpected error: %+v", err)
+		return
 	}
 }

@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user
+  namespace: gomall
+  labels:
+    app: user
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user
+  template:
+    metadata:
+      labels:
+        app: user
+    spec:
+      containers:
+      - name: user
+        image: gomall/user:latest
+        imagePullPolicy: Never
+        ports:
+        - name: rpc
+          containerPort: 8881
+        - name: metrics
+          containerPort: 9991
+        env:
+        - name: GO_ENV
+          value: "k8s"
+        - name: MYSQL_USER
+          value: "root"
+        - name: MYSQL_PASSWORD
+          value: "root"
+        - name: MYSQL_HOST
+          value: "mysql"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://jaeger:4317"
+        readinessProbe:
+          tcpSocket:
+            port: 8881
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 8881
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: gomall
+spec:
+  selector:
+    app: user
+  ports:
+  - name: rpc
+    port: 8881
+    targetPort: 8881

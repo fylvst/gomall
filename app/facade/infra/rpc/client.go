@@ -27,9 +27,11 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/user/userservice"
 	"github.com/cloudwego/kitex/client"
 	"github.com/cloudwego/kitex/pkg/circuitbreak"
+	cp "github.com/cloudwego/kitex/pkg/connpool"
 	"github.com/cloudwego/kitex/pkg/rpcinfo"
 	prometheus "github.com/kitex-contrib/monitor-prometheus"
 	"sync"
+	"time"
 )
 
 var (
@@ -68,7 +70,11 @@ func initProductClient() {
 	})
 	cbs.UpdateServiceCBConfig("user/product/GetProduct", circuitbreak.CBConfig{Enable: true, ErrRate: 0.5, MinSample: 2})
 
-	opts = append(opts, commonSuite, client.WithCircuitBreaker(cbs))
+	opts = append(opts, commonSuite, client.WithCircuitBreaker(cbs), client.WithLongConnection(cp.IdleConfig{
+		MaxIdlePerAddress: 1000, // 每个后端的最大空闲连接数，压测建议设大
+		MaxIdleGlobal:     2000, // 全局最大空闲连接数
+		MaxIdleTimeout:    60 * time.Second,
+	}))
 	opts = append(opts, client.WithTracer(prometheus.NewClientTracer("", "", prometheus.WithDisableServer(true), prometheus.WithRegistry(mtl.Registry))))
 
 	ProductClient, err = productcatalogservice.NewClient("product", opts...)

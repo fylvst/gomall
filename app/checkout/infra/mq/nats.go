@@ -26,7 +26,7 @@ var (
 )
 
 func Init() {
-	Nc, err = nats.Connect(nats.DefaultURL)
+	Nc, err = nats.Connect(conf.GetConf().Nats.Address)
 	if err != nil {
 		panic(err)
 	}

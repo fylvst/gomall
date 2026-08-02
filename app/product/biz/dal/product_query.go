@@ -7,6 +7,7 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/model"
 	"github.com/cloudwego/biz-demo/gomall/app/product/conf"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
+	"github.com/dgraph-io/ristretto"
 	"github.com/olivere/elastic/v7"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/sync/singleflight"
@@ -82,6 +83,62 @@ type CachedProductQuery struct {
 	prefix       string
 }
 
+type localProductEntry struct {
+	product *model.Product
+	version int64
+}
+
+var (
+	localProductCache     *ristretto.Cache
+	localProductCacheOnce sync.Once
+	localProductTTL       = 30 * time.Second
+	localProductTTLJitter = 10 * time.Second
+)
+
+func initLocalProductCache() {
+	localProductCacheOnce.Do(func() {
+		cache, err := ristretto.NewCache(&ristretto.Config{
+			NumCounters: 10000,
+			MaxCost:     1 << 20, // ~1MB, adjust if needed
+			BufferItems: 64,
+		})
+		if err == nil {
+			localProductCache = cache
+		}
+	})
+}
+
+func getLocalProduct(productId int) *model.Product {
+	initLocalProductCache()
+	if localProductCache == nil {
+		return nil
+	}
+	if v, ok := localProductCache.Get(productId); ok {
+		if entry, ok := v.(localProductEntry); ok {
+			return entry.product
+		}
+	}
+	return nil
+}
+
+func setLocalProduct(product *model.Product) {
+	if product == nil {
+		return
+	}
+	initLocalProductCache()
+	if localProductCache == nil {
+		return
+	}
+	entry := localProductEntry{product: product, version: product.Version}
+	// Ristretto TTL with small jitter to avoid stampede
+	ttl := localProductTTL + time.Duration(rand.Int63n(int64(localProductTTLJitter)))
+	_ = localProductCache.SetWithTTL(product.ID, entry, 1, ttl)
+}
+
+func SetLocalProductCache(product *model.Product) {
+	setLocalProduct(product)
+}
+
 func NewCachedProductQuery(pq ProductQuery, cacheClient *redis.Client, sf *singleflight.Group) *CachedProductQuery {
 	return &CachedProductQuery{ProductQuery: pq, cacheClient: cacheClient, sf: sf, prefix: "cloudwego_shop"}
 }
@@ -89,6 +146,10 @@ func NewCachedProductQuery(pq ProductQuery, cacheClient *redis.Client, sf *singl
 // 1.实现了逻辑过期。
 func (c *CachedProductQuery) GetById(ctx context.Context, productId int) (*model.Product, error) {
 	cacheKey := fmt.Sprintf("%s:product_%d", c.prefix, productId)
+
+	if p := getLocalProduct(productId); p != nil {
+		return p, nil
+	}
 
 	// 1. 查缓存
 	val, err := c.cacheClient.Get(ctx, cacheKey).Bytes()
@@ -108,6 +169,7 @@ func (c *CachedProductQuery) GetById(ctx context.Context, productId int) (*model
 
 	// 3. 未逻辑过期
 	if wrapper.ExpireAt > now {
+		setLocalProduct(wrapper.Data)
 		return wrapper.Data, nil
 	}
 
@@ -182,6 +244,9 @@ func (c *CachedProductQuery) setLogicalExpire(
 	ttl := time.Hour + time.Duration(rand.Int63n(int64(10*time.Minute)))
 
 	_ = c.cacheClient.Set(ctx, cacheKey, val, ttl)
+	versionKey := fmt.Sprintf("%s:product_ver_%d", c.prefix, product.ID)
+	_ = c.cacheClient.Set(ctx, versionKey, product.Version, ttl)
+	setLocalProduct(product)
 }
 
 type ESProductQuery struct {
@@ -215,10 +280,41 @@ func (q *ESProductQuery) BatchGetProductById(ctx context.Context, productIds []i
 	return entities, nil
 }
 
-func (q *ESProductQuery) SearchProduct(ctx context.Context, query string, page, pageSize int) ([]*product.SearchedProduct, int64, error) {
+func (q *ESProductQuery) SearchProduct(ctx context.Context, req *product.SearchProductsReq) ([]*product.SearchedProduct, int64, error) {
+	page := int(req.Page)
+	pageSize := int(req.PageSize)
 	offset := (page - 1) * pageSize
 	boolQuery := elastic.NewBoolQuery()
-	boolQuery.Should(elastic.NewMatchQuery("title", query))
+	hasCondition := false
+
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = strings.TrimSpace(req.Query)
+	}
+	if name != "" {
+		boolQuery.Must(elastic.NewMatchQuery("title", name))
+		hasCondition = true
+	}
+	brand := strings.TrimSpace(req.Brand)
+	if brand != "" {
+		boolQuery.Must(elastic.NewMatchQuery("brand", brand))
+		hasCondition = true
+	}
+	if req.MinPrice > 0 || req.MaxPrice > 0 {
+		rangeQuery := elastic.NewRangeQuery("price")
+		if req.MinPrice > 0 {
+			rangeQuery = rangeQuery.Gte(req.MinPrice)
+		}
+		if req.MaxPrice > 0 {
+			rangeQuery = rangeQuery.Lte(req.MaxPrice)
+		}
+		boolQuery.Must(rangeQuery)
+		hasCondition = true
+	}
+
+	if !hasCondition {
+		boolQuery = elastic.NewBoolQuery().Must(elastic.NewMatchAllQuery())
+	}
 	searchResult, err := q.es.Search().
 		Index(conf.GetConf().ElasticSearch.Index).
 		Query(boolQuery).

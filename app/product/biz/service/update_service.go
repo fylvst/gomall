@@ -16,10 +16,14 @@ func NewUpdateProductService(productUpdate *dal.ProductUpdate) *UpdateProductSer
 }
 
 func (s *UpdateProductService) Update(ctx context.Context, req *product.UpdateProductReq) (resp *product.UpdateProductResp, err error) {
+	if req == nil {
+		return nil, fmt.Errorf("request is nil")
+	}
 	updates := make(map[string]interface{})
+	var id int64
 
 	if req.GetId() != nil {
-		updates["id"] = int64(req.GetId().GetValue())
+		id = int64(req.GetId().GetValue())
 	} else {
 		err = fmt.Errorf("ProductId didn't set")
 		return nil, err
@@ -46,7 +50,7 @@ func (s *UpdateProductService) Update(ctx context.Context, req *product.UpdatePr
 	if req.GetRealSales() != nil {
 		updates["real_sales"] = req.GetRealSales().GetValue()
 	}
-	err = s.productUpdate.Update(ctx, updates)
+	err = s.productUpdate.Update(ctx, id, updates)
 	return
 }
 

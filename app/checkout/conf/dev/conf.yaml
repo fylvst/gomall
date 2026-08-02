@@ -30,5 +30,11 @@ redis:
 kafka:
   brokers:
     - "localhost:9092"
-    - "localhost:9093"
-    - "localhost:9094"
+
+limit:
+  rate: 100
+  burst: 200
+  connectionlimit: 1000
+
+nats:
+  address: "nats://localhost:4222"

@@ -35,3 +35,8 @@ kafka:
     - "localhost:9092"
     - "localhost:9093"
     - "localhost:9094"
+
+limit:
+  rate: 100
+  burst: 200
+  connectionlimit: 1000

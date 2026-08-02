@@ -17,6 +17,7 @@ CREATE TABLE `product`
     `description` varchar(255)   NOT NULL,
     `picture`     varchar(255)   NOT NULL,
     `price`       decimal(10, 2) NOT NULL,
+    `version`     bigint         NOT NULL DEFAULT 1,
     `created_at`  datetime       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`  datetime       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`)

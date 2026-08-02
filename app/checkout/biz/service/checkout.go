@@ -19,9 +19,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/dal"
-	"github.com/cloudwego/biz-demo/gomall/app/checkout/biz/model"
-	"github.com/cloudwego/biz-demo/gomall/common/datatypes"
 	"math"
 	"time"
 
@@ -216,7 +213,7 @@ func (s *CheckoutService) FlashSale(ctx context.Context, req *checkout.FlashSale
 		return nil, fmt.Errorf("pre-deduct stock failed: %w", err)
 	}
 
-	event := mq1.OrderCreateEvent{
+	/*event := mq1.OrderCreateEvent{
 		MessageId: s.idGen.NextID(),
 		UserId:    req.UserId,
 		ProductId: req.ProductId,
@@ -234,7 +231,7 @@ func (s *CheckoutService) FlashSale(ctx context.Context, req *checkout.FlashSale
 	}
 
 	// Directly publish to Kafka (at-least-once with retry on producer side).
-	/*err = s.kafkaProducer.PublishOrderCreateEvent(ctx, &event)
+	err = s.kafkaProducer.PublishOrderCreateEvent(ctx, &event)
 	if err != nil {
 		klog.Errorf("publish kafka message failed, err=%s", err.Error())
 		rollbackStock()
@@ -242,8 +239,30 @@ func (s *CheckoutService) FlashSale(ctx context.Context, req *checkout.FlashSale
 		return nil, fmt.Errorf("publish kafka message failed: %w", err)
 	}*/
 
+	//直接rpc调用
+	_, err = rpc.OrderClient.PlaceOrder(ctx, &order.PlaceOrderReq{
+		UserId:  req.UserId,
+		Address: req.Address,
+		Email:   req.Email,
+		OrderItems: []*order.OrderItem{
+			{
+				Cost: cached.Price,
+				Item: &cart.CartItem{
+					ProductId: req.ProductId,
+					Quantity:  1,
+					ShopId:    int64(cached.ShopId),
+				},
+			},
+		},
+	})
+	if err != nil {
+		rollbackStock()
+		klog.Errorf("place order failed:", err.Error())
+		return nil, err
+	}
+
 	//CDC方案的实现
-	payloadBytes, err := json.Marshal(event)
+	/*payloadBytes, err := json.Marshal(event)
 	if err != nil {
 		rollbackStock()
 		_ = s.redisClient.Del(ctx, key).Err()
@@ -262,7 +281,7 @@ func (s *CheckoutService) FlashSale(ctx context.Context, req *checkout.FlashSale
 	if err = dal.CreateOrderOutbox(ctx, s.db, outbox); err != nil {
 		rollbackStock()
 		return nil, fmt.Errorf("create order outbox failed: %w", err)
-	}
+	}*/
 
 	return &checkout.FlashSaleResp{Result: "SUCCESS"}, nil
 }

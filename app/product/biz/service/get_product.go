@@ -18,7 +18,6 @@ import (
 	"context"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/converter"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
-
 	product "github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product"
 	"github.com/cloudwego/kitex/pkg/kerrors"
 )
@@ -42,12 +41,15 @@ func (s *GetProductService) Get(ctx context.Context, req *product.GetProductReq)
 	if err != nil {
 		return nil, err
 	}
-	shop, err := s.shopQuery.GetShopById(ctx, p.ShopId)
+	/*shop, err := s.shopQuery.GetShopById(ctx, p.ShopId)
 	if err != nil {
 		return nil, err
 	}
 	return &product.GetProductResp{
 		Product: converter.ConvertEntity2DTO(p, shop),
+	}, err*/
+	return &product.GetProductResp{
+		Product: converter.ConvertEntity2DTO1(p),
 	}, err
 }
 

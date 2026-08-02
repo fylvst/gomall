@@ -21,12 +21,18 @@ func NewCheckoutProducer(brokers []string) *CheckoutProducer {
 		Addr:         kafka.TCP(brokers...),
 		Balancer:     &kafka.LeastBytes{},
 		RequiredAcks: kafka.RequireAll,
-		Async:        false,
+		// 将批量等待时间从 1s 缩短到 10ms (甚至更小)
+		BatchTimeout: 10 * time.Millisecond,
+		// 如果你希望每一条消息都立即触发发送，可以把 BatchSize 设为 1
+		BatchSize: 1,
+		//RequiredAcks: kafka.RequireOne,
+		Async: false,
 	}
 	return &CheckoutProducer{writer: writer}
 }
 
 func (p *CheckoutProducer) PublishOrderCreateEvent(ctx context.Context, evt *mq.OrderCreateEvent) error {
+	now := time.Now()
 	data, err := json.Marshal(evt)
 	if err != nil {
 		return err
@@ -36,6 +42,7 @@ func (p *CheckoutProducer) PublishOrderCreateEvent(ctx context.Context, evt *mq.
 		klog.Errorf("failed to send order create event: %v", err)
 		return err
 	}
+	klog.Infof("kafka sent message cost %d ms", time.Since(now).Milliseconds())
 	return nil
 }
 

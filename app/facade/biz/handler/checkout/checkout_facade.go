@@ -90,7 +90,7 @@ func NotifyHandler(client *alipay.Client) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		values := make(map[string][]string)
 		c.BindForm(&values)
-		noti, err := client.DecodeNotification(values)
+		noti, err := client.DecodeNotification(ctx, values)
 		if err != nil {
 			klog.Errorf("decode notification error:%s", err.Error())
 			c.JSON(http.StatusBadRequest, nil)

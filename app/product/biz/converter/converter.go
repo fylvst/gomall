@@ -31,5 +31,21 @@ func ConvertEntity2DTO(p *model.Product, shop *model.Shop) *product.Product {
 		Price:       p.Price,
 		Procity:     p.Procity,
 		RealSales:   int32(p.RealSales),
+		Version:     p.Version,
+	}
+}
+
+func ConvertEntity2DTO1(p *model.Product) *product.Product {
+	return &product.Product{
+		Id:          uint32(p.ID),
+		Title:       p.Title,
+		Description: p.Description,
+		ShopId:      int64(p.ShopId),
+		Brand:       p.Brand,
+		Images:      p.Images,
+		Price:       p.Price,
+		Procity:     p.Procity,
+		RealSales:   int32(p.RealSales),
+		Version:     p.Version,
 	}
 }

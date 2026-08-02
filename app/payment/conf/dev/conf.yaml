@@ -44,3 +44,8 @@ kafka:
     inventory_lock: "inventory-lock-topic"
     confirm_deduct: "confirm-deduct-topic"
     rollback_deduct: "rollback-deduct-topic"
+
+limit:
+  rate: 100
+  burst: 200
+  connectionlimit: 1000

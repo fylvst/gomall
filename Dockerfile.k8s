@@ -1,0 +1,44 @@
+# Multi-service build Dockerfile for minikube deployment
+# Usage: docker build --build-arg SERVICE=<name> -t gomall/<name>:latest -f Dockerfile.k8s .
+
+FROM golang:1.24-alpine AS builder
+ARG SERVICE
+
+WORKDIR /app
+
+# Copy module files for dependency caching
+# Root only has go.mod (rpc_gen module, no go.sum)
+COPY go.mod ./
+COPY common/go.mod common/go.sum common/
+COPY rpc_gen/go.mod rpc_gen/go.sum rpc_gen/
+COPY app/${SERVICE}/go.mod app/${SERVICE}/go.sum app/${SERVICE}/
+
+# Download dependencies
+RUN go mod download
+
+# Copy all source code
+COPY . .
+
+# Build the service binary
+WORKDIR /app/app/${SERVICE}
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /service .
+
+# Runtime stage
+FROM alpine:3.19
+ARG SERVICE
+
+RUN apk add --no-cache ca-certificates tzdata
+
+COPY --from=builder /service /app/app/${SERVICE}/service
+
+# Copy k8s config to match the relative path from WORKDIR
+COPY app/${SERVICE}/conf/k8s/conf.yaml /app/app/${SERVICE}/conf/k8s/conf.yaml
+
+# Copy shared config-contract (referenced as ../../common/config-contract/conf.yaml)
+COPY common/config-contract/ /app/common/config-contract/
+
+# Copy Alipay keys (referenced as ../../key/... in config-contract)
+COPY key/ /app/key/
+
+WORKDIR /app/app/${SERVICE}
+CMD ["./service"]

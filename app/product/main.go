@@ -15,21 +15,13 @@
 package main
 
 import (
-	"context"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/es"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/mysql"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/dal/redis"
 	"github.com/cloudwego/biz-demo/gomall/app/product/biz/service"
-	"github.com/cloudwego/biz-demo/gomall/app/product/infra/mq/consumer"
-	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
-	"net"
-	"os"
-	"os/signal"
-	"strings"
-	"syscall"
-
 	"github.com/cloudwego/biz-demo/gomall/app/product/conf"
+	config_contract "github.com/cloudwego/biz-demo/gomall/common/config-contract"
 	"github.com/cloudwego/biz-demo/gomall/common/mtl"
 	"github.com/cloudwego/biz-demo/gomall/common/serversuite"
 	"github.com/cloudwego/biz-demo/gomall/common/utils"
@@ -39,6 +31,13 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/kitex-contrib/obs-opentelemetry/provider"
 	"gopkg.in/natefinch/lumberjack.v2"
+	"net"
+	"net/http"
+	_ "net/http/pprof"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
 )
 
 var serviceName string
@@ -47,7 +46,7 @@ func initServices() *ProductCatalogServiceImpl {
 	productQuery := dal.NewProductQuery(mysql.GetDB())
 	cachedProductQuery := dal.NewCachedProductQuery(productQuery, redis.GetClient(), dal.GetSf())
 	shopQuery := dal.NewShopQuery(mysql.GetDB())
-	productUpdate := dal.NewProductUpdate(mysql.GetDB(), es.GetESClient())
+	productUpdate := dal.NewProductUpdate(mysql.GetDB(), es.GetESClient(), redis.GetClient())
 	esProductQuery := dal.NewESProductQuery(mysql.GetDB(), es.GetESClient())
 	return &ProductCatalogServiceImpl{
 		getProductService:    service.NewGetProductService(cachedProductQuery, shopQuery),
@@ -57,6 +56,9 @@ func initServices() *ProductCatalogServiceImpl {
 	}
 }
 func main() {
+	go func() {
+		http.ListenAndServe("localhost:6061", nil)
+	}()
 	_ = godotenv.Load()
 	serviceName = conf.GetConf().Kitex.Service
 
@@ -77,7 +79,7 @@ func main() {
 	opts := kitexInit()
 
 	// ---------- context ----------
-	ctx, cancel := context.WithCancel(context.Background())
+	/*ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	// ---------- Kafka Consumer ----------
@@ -89,6 +91,7 @@ func main() {
 	)
 
 	go productConsumer.Start(ctx)
+	defer productConsumer.Close()*/
 
 	// ---------- Kitex Server ----------
 	svr := productcatalogservice.NewServer(
@@ -110,15 +113,12 @@ func main() {
 	klog.Infof("shutdown signal received")
 
 	// ---------- graceful shutdown ----------
-	cancel()                // 1️⃣ 通知 consumer 停止
-	productConsumer.Close() // 2️⃣ 关闭 kafka consumer
-	svr.Stop()              // 3️⃣ 停止 Kitex Server
+	svr.Stop()
 
 	klog.Infof("product service exit")
 }
 
 func kitexInit() (opts []server.Option) {
-	// address
 	address := conf.GetConf().Kitex.Address
 	if strings.HasPrefix(address, ":") {
 		localIp := utils.MustGetLocalIPv4()
@@ -135,6 +135,12 @@ func kitexInit() (opts []server.Option) {
 		provider.WithEnableMetrics(false),
 	)
 
-	opts = append(opts, server.WithSuite(serversuite.CommonServerSuite{CurrentServiceName: serviceName, RegistryAddr: conf.GetConf().Registry.RegistryAddress[0]}))
+	opts = append(opts, server.WithSuite(serversuite.CommonServerSuite{
+		CurrentServiceName: serviceName,
+		RegistryAddr:       conf.GetConf().Registry.RegistryAddress[0],
+		Limit:              conf.GetConf().Limit.ConnectionLimit,
+		Burst:              conf.GetConf().Limit.Burst,
+		Rate:               conf.GetConf().Limit.Rate,
+	}))
 	return
 }

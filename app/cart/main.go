@@ -108,7 +108,6 @@ func main() {
 }
 
 func kitexInit() (opts []server.Option) {
-	// address
 	address := conf.GetConf().Kitex.Address
 	if strings.HasPrefix(address, ":") {
 		localIp := utils.MustGetLocalIPv4()
@@ -120,6 +119,12 @@ func kitexInit() (opts []server.Option) {
 	}
 	opts = append(opts,
 		server.WithServiceAddr(addr),
-		server.WithSuite(serversuite.CommonServerSuite{CurrentServiceName: serviceName, RegistryAddr: conf.GetConf().Registry.RegistryAddress[0]}))
+		server.WithSuite(serversuite.CommonServerSuite{
+			CurrentServiceName: serviceName,
+			RegistryAddr:      conf.GetConf().Registry.RegistryAddress[0],
+			Limit:             conf.GetConf().Limit.ConnectionLimit,
+			Burst:             conf.GetConf().Limit.Burst,
+			Rate:              conf.GetConf().Limit.Rate,
+		}))
 	return
 }

@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: gomall
+  labels:
+    app: checkout
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      containers:
+      - name: checkout
+        image: gomall/checkout:latest
+        imagePullPolicy: Never
+        ports:
+        - name: rpc
+          containerPort: 8885
+        - name: metrics
+          containerPort: 9995
+        env:
+        - name: GO_ENV
+          value: "k8s"
+        - name: MYSQL_USER
+          value: "root"
+        - name: MYSQL_PASSWORD
+          value: "root"
+        - name: MYSQL_HOST
+          value: "mysql"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://jaeger:4317"
+        readinessProbe:
+          tcpSocket:
+            port: 8885
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 8885
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout-service
+  namespace: gomall
+spec:
+  selector:
+    app: checkout
+  ports:
+  - name: rpc
+    port: 8885
+    targetPort: 8885

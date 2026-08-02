@@ -31,6 +31,7 @@ message Product {
   float price = 8;
   string procity = 9;
   int32 realSales = 10;
+  int64 version = 11;
 }
 
 message SearchedProduct{
@@ -67,6 +68,10 @@ message SearchProductsReq {
   int32 page = 1;
   int32 pageSize = 2;
   string query = 3;
+  string name = 4;
+  string brand = 5;
+  float min_price = 6;
+  float max_price = 7;
 }
 
 message SearchProductsResp {
@@ -99,7 +104,8 @@ message UpdateProductReq{
   repeated string images = 5;          // repeated 本身可为空，无需 wrapper
   google.protobuf.FloatValue price = 6;
   google.protobuf.StringValue procity = 7;
-  google.protobuf.Int32Value real_sales = 8;
+    google.protobuf.Int32Value real_sales = 8;
+    google.protobuf.Int64Value version = 9;
 }
 
 message UpdateProductResp {

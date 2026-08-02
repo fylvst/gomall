@@ -21,6 +21,7 @@ type Product struct {
 	TopReview   string    `json:"top_review"`
 	Features    JSONSlice `json:"features" gorm:"type:json"`
 	Tags        JSONSlice `json:"tags" gorm:"type:json"`
+	Version     int64     `json:"version" gorm:"not null;default:1"`
 }
 
 func (p Product) TableName() string {

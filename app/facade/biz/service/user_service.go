@@ -12,7 +12,6 @@ import (
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol"
 	"github.com/cloudwego/kitex/pkg/klog"
-	"github.com/hertz-contrib/sessions"
 )
 
 type UserService struct {
@@ -30,13 +29,6 @@ func (s *UserService) Register(req *auth.RegisterReq) (int32, error) {
 		Password:        req.Password,
 		ConfirmPassword: req.ConfirmPassword,
 	})
-	if err != nil {
-		return 0, err
-	}
-
-	session := sessions.Default(s.requestContext)
-	session.Set("user_id", res.UserId)
-	err = session.Save()
 	if err != nil {
 		return 0, err
 	}
@@ -71,9 +63,9 @@ func (s *UserService) Login(req *auth.LoginReq) (int32, error) {
 
 func (s *UserService) Logout(req *common.Empty) {
 	// 清除redis session
-	session := sessions.Default(s.requestContext)
-	session.Clear()
-	session.Save()
+	// session := sessions.Default(s.requestContext)
+	// session.Clear()
+	// session.Save()
 	// 设置cookie为过期
 	s.requestContext.SetCookie("jwt", "", -1, "/", "", protocol.CookieSameSiteLaxMode, true, true)
 	// 将jwt加入黑名单

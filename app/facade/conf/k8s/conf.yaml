@@ -1,0 +1,44 @@
+hertz:
+  address: ":8081"
+  metrics_port: 8091
+  enable_pprof: false
+  enable_gzip: true
+  enable_access_log: true
+  log_level: info
+  log_file_name: "log/hertz.log"
+  log_max_size: 10
+  log_max_age: 3
+  log_max_backups: 50
+  registry_addr: "consul:8500"
+  secret_key: "secret key"
+  token_max_age: 3600
+  cookie_name_age: 3600
+
+redis:
+  address: "redis:6379"
+  username: ""
+  password: ""
+  db: 0
+
+rpc:
+  user_service:
+    address: "user-service:8881"
+    timeout: 5000
+  product_service:
+    address: "product-service:8882"
+    timeout: 5000
+  cart_service:
+    address: "cart-service:8883"
+    timeout: 5000
+  order_service:
+    address: "order-service:8886"
+    timeout: 5000
+  payment_service:
+    address: "payment-service:8884"
+    timeout: 5000
+  checkout_service:
+    address: "checkout-service:8885"
+    timeout: 5000
+  email_service:
+    address: "email-service:8887"
+    timeout: 5000

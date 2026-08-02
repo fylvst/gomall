@@ -39,3 +39,8 @@ kafka:
     payment_success: "payment-success-topic"
     inventory_lock: "inventory-lock-topic"
     empty_cart: "cart-empty-topic"
+
+limit:
+  rate: 100
+  burst: 200
+  connectionlimit: 1000

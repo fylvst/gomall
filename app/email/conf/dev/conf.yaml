@@ -25,3 +25,11 @@ redis:
   username: ""
   password: ""
   db: 0
+
+limit:
+  rate: 100
+  burst: 200
+  connectionlimit: 1000
+
+nats:
+  address: "nats://localhost:4222"
