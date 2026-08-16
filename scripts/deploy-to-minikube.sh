@@ -10,6 +10,7 @@ SERVICES="facade user product cart order payment checkout email stock"
 NAMESPACE="gomall"
 MINIKUBE_CPUS=${MINIKUBE_CPUS:-4}
 MINIKUBE_MEMORY=${MINIKUBE_MEMORY:-4096}
+GOPROXY=${GOPROXY:-https://goproxy.cn,direct}
 
 echo "============================================"
 echo "  Gomall Minikube Deployment"
@@ -45,6 +46,7 @@ for svc in $SERVICES; do
     docker build \
         -t "gomall/${svc}:latest" \
         --build-arg "SERVICE=${svc}" \
+        --build-arg "GOPROXY=${GOPROXY}" \
         -f Dockerfile.k8s . \
         || { echo "  ERROR: Failed to build gomall/$svc"; exit 1; }
 done
@@ -102,7 +104,7 @@ echo "  # Restart a service"
 echo "  kubectl rollout restart -n ${NAMESPACE} deployment/product"
 echo ""
 echo "  # Rebuild and update a single service"
-echo "  docker build -t gomall/product:latest --build-arg SERVICE=product -f Dockerfile.k8s ."
+echo "  docker build -t gomall/product:latest --build-arg SERVICE=product --build-arg GOPROXY=${GOPROXY} -f Dockerfile.k8s ."
 echo "  minikube image load gomall/product:latest"
 echo "  kubectl rollout restart -n ${NAMESPACE} deployment/product"
 echo ""
