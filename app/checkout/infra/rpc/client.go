@@ -15,7 +15,6 @@
 package rpc
 
 import (
-	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock/stockservice"
 	"sync"
 
 	"github.com/cloudwego/biz-demo/gomall/app/checkout/conf"
@@ -25,6 +24,7 @@ import (
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/order/orderservice"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/payment/paymentservice"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product/productcatalogservice"
+	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/stock/stockservice"
 	"github.com/cloudwego/kitex/client"
 )
 
@@ -44,6 +44,9 @@ var (
 func InitClient() {
 	once.Do(func() {
 		registryAddr = conf.GetConf().Registry.RegistryAddress[0]
+		if conf.GetConf().Env == "k8s" {
+			registryAddr = ""
+		}
 		serviceName = conf.GetConf().Kitex.Service
 		commonSuite = client.WithSuite(clientsuite.CommonGrpcClientSuite{
 			CurrentServiceName: serviceName,
@@ -57,27 +60,35 @@ func InitClient() {
 	})
 }
 
+func serviceOptions(address string) []client.Option {
+	opts := []client.Option{commonSuite}
+	if conf.GetConf().Env == "k8s" {
+		opts = append(opts, client.WithHostPorts(address))
+	}
+	return opts
+}
+
 func initProductClient() {
-	ProductClient, err = productcatalogservice.NewClient("product", commonSuite)
+	ProductClient, err = productcatalogservice.NewClient("product", serviceOptions(conf.GetConf().RPC.ProductService.Address)...)
 	checkoututils.MustHandleError(err)
 }
 
 func initCartClient() {
-	CartClient, err = cartservice.NewClient("cart", commonSuite)
+	CartClient, err = cartservice.NewClient("cart", serviceOptions(conf.GetConf().RPC.CartService.Address)...)
 	checkoututils.MustHandleError(err)
 }
 
 func initPaymentClient() {
-	PaymentClient, err = paymentservice.NewClient("payment", commonSuite)
+	PaymentClient, err = paymentservice.NewClient("payment", serviceOptions(conf.GetConf().RPC.PaymentService.Address)...)
 	checkoututils.MustHandleError(err)
 }
 
 func initOrderClient() {
-	OrderClient, err = orderservice.NewClient("order", commonSuite)
+	OrderClient, err = orderservice.NewClient("order", serviceOptions(conf.GetConf().RPC.OrderService.Address)...)
 	checkoututils.MustHandleError(err)
 }
 
 func initStockClient() {
-	StockClient, err = stockservice.NewClient("stock", commonSuite)
+	StockClient, err = stockservice.NewClient("stock", serviceOptions(conf.GetConf().RPC.StockService.Address)...)
 	checkoututils.MustHandleError(err)
 }

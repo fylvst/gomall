@@ -28,14 +28,16 @@ type CommonGrpcClientSuite struct {
 }
 
 func (s CommonGrpcClientSuite) Options() []client.Option {
-	r, err := consul.NewConsulResolver(s.RegistryAddr)
-	if err != nil {
-		panic(err)
-	}
 	opts := []client.Option{
-		client.WithResolver(r),
 		client.WithMetaHandler(transmeta.ClientHTTP2Handler),
 		//client.WithTransportProtocol(transport.GRPC),
+	}
+	if s.RegistryAddr != "" {
+		r, err := consul.NewConsulResolver(s.RegistryAddr)
+		if err != nil {
+			panic(err)
+		}
+		opts = append(opts, client.WithResolver(r))
 	}
 
 	opts = append(opts,

@@ -14,6 +14,18 @@ registry:
   username: ""
   password: ""
 
+rpc:
+  cart_service:
+    address: "cart-service:8883"
+  product_service:
+    address: "product-service:8882"
+  payment_service:
+    address: "payment-service:8884"
+  order_service:
+    address: "order-service:8886"
+  stock_service:
+    address: "stock-service:8888"
+
 mysql:
   dsn: "root:root@tcp(mysql:3306)/checkout?charset=utf8mb4&parseTime=True&loc=Local"
   log_file_name: "log/sql.log"

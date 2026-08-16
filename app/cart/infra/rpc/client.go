@@ -17,10 +17,9 @@ package rpc
 import (
 	"sync"
 
-	"github.com/cloudwego/biz-demo/gomall/common/clientsuite"
-
 	"github.com/cloudwego/biz-demo/gomall/app/cart/conf"
 	cartutils "github.com/cloudwego/biz-demo/gomall/app/cart/utils"
+	"github.com/cloudwego/biz-demo/gomall/common/clientsuite"
 	"github.com/cloudwego/biz-demo/gomall/rpc_gen/kitex_gen/product/productcatalogservice"
 	"github.com/cloudwego/kitex/client"
 )
@@ -36,6 +35,9 @@ var (
 func InitClient() {
 	once.Do(func() {
 		registryAddr = conf.GetConf().Registry.RegistryAddress[0]
+		if conf.GetConf().Env == "k8s" {
+			registryAddr = ""
+		}
 		serviceName = conf.GetConf().Kitex.Service
 		initProductClient()
 	})
@@ -47,6 +49,9 @@ func initProductClient() {
 			RegistryAddr:       registryAddr,
 			CurrentServiceName: serviceName,
 		}),
+	}
+	if conf.GetConf().Env == "k8s" {
+		opts = append(opts, client.WithHostPorts(conf.GetConf().RPC.ProductService.Address))
 	}
 
 	ProductClient, err = productcatalogservice.NewClient("product", opts...)

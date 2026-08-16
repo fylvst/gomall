@@ -15,6 +15,9 @@
 package rpc
 
 import (
+	"sync"
+	"time"
+
 	"github.com/cloudwego/biz-demo/gomall/app/facade/conf"
 	"github.com/cloudwego/biz-demo/gomall/app/facade/infra/mtl"
 	"github.com/cloudwego/biz-demo/gomall/common/clientsuite"
@@ -30,8 +33,6 @@ import (
 	cp "github.com/cloudwego/kitex/pkg/connpool"
 	"github.com/cloudwego/kitex/pkg/rpcinfo"
 	prometheus "github.com/kitex-contrib/monitor-prometheus"
-	"sync"
-	"time"
 )
 
 var (
@@ -51,6 +52,9 @@ var (
 func InitClient() {
 	once.Do(func() {
 		registryAddr = conf.GetConf().Hertz.RegistryAddr
+		if conf.GetConf().Env == "k8s" {
+			registryAddr = ""
+		}
 		commonSuite = client.WithSuite(clientsuite.CommonGrpcClientSuite{RegistryAddr: registryAddr, CurrentServiceName: "facade"})
 		initProductClient()
 		initUserClient()
@@ -62,15 +66,23 @@ func InitClient() {
 	})
 }
 
+func serviceOptions(address string) []client.Option {
+	opts := []client.Option{commonSuite}
+	if conf.GetConf().Env == "k8s" {
+		opts = append(opts, client.WithHostPorts(address))
+	}
+	return opts
+}
+
 func initProductClient() {
-	var opts []client.Option
+	opts := serviceOptions(conf.GetConf().RPC.ProductService.Address)
 
 	cbs := circuitbreak.NewCBSuite(func(ri rpcinfo.RPCInfo) string {
 		return circuitbreak.RPCInfo2Key(ri)
 	})
 	cbs.UpdateServiceCBConfig("user/product/GetProduct", circuitbreak.CBConfig{Enable: true, ErrRate: 0.5, MinSample: 2})
 
-	opts = append(opts, commonSuite, client.WithCircuitBreaker(cbs), client.WithLongConnection(cp.IdleConfig{
+	opts = append(opts, client.WithCircuitBreaker(cbs), client.WithLongConnection(cp.IdleConfig{
 		MaxIdlePerAddress: 1000, // 每个后端的最大空闲连接数，压测建议设大
 		MaxIdleGlobal:     2000, // 全局最大空闲连接数
 		MaxIdleTimeout:    60 * time.Second,
@@ -84,42 +96,42 @@ func initProductClient() {
 }
 
 func initUserClient() {
-	UserClient, err = userservice.NewClient("user", commonSuite)
+	UserClient, err = userservice.NewClient("user", serviceOptions(conf.GetConf().RPC.UserService.Address)...)
 	if err != nil {
 		panic(err)
 	}
 }
 
 func initCartClient() {
-	CartClient, err = cartservice.NewClient("cart", commonSuite)
+	CartClient, err = cartservice.NewClient("cart", serviceOptions(conf.GetConf().RPC.CartService.Address)...)
 	if err != nil {
 		panic(err)
 	}
 }
 
 func initCheckoutClient() {
-	CheckoutClient, err = checkoutservice.NewClient("checkout", commonSuite)
+	CheckoutClient, err = checkoutservice.NewClient("checkout", serviceOptions(conf.GetConf().RPC.CheckoutService.Address)...)
 	if err != nil {
 		panic(err)
 	}
 }
 
 func initOrderClient() {
-	OrderClient, err = orderservice.NewClient("order", commonSuite)
+	OrderClient, err = orderservice.NewClient("order", serviceOptions(conf.GetConf().RPC.OrderService.Address)...)
 	if err != nil {
 		panic(err)
 	}
 }
 
 func initPaymentClient() {
-	PaymentClient, err = paymentservice.NewClient("payment", commonSuite)
+	PaymentClient, err = paymentservice.NewClient("payment", serviceOptions(conf.GetConf().RPC.PaymentService.Address)...)
 	if err != nil {
 		panic(err)
 	}
 }
 
 func initEmailClient() {
-	EmailClient, err = emailservice.NewClient("email", commonSuite)
+	EmailClient, err = emailservice.NewClient("email", serviceOptions(conf.GetConf().RPC.EmailService.Address)...)
 	if err != nil {
 		panic(err)
 	}

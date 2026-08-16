@@ -37,7 +37,16 @@ type Config struct {
 	MySQL    MySQL    `yaml:"mysql"`
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
+	RPC      RPC      `yaml:"rpc"`
 	Kafka    Kafka    `yaml:"kafka"`
+}
+
+type RPC struct {
+	ProductService ServiceConfig `yaml:"product_service"`
+}
+
+type ServiceConfig struct {
+	Address string `yaml:"address"`
 }
 
 type Limit struct {

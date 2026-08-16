@@ -37,8 +37,21 @@ type Config struct {
 	MySQL    MySQL    `yaml:"mysql"`
 	Redis    Redis    `yaml:"redis"`
 	Registry Registry `yaml:"registry"`
+	RPC      RPC      `yaml:"rpc"`
 	Kafka    Kafka    `yaml:"kafka"`
 	Nats     Nats     `yaml:"nats"`
+}
+
+type RPC struct {
+	CartService    ServiceConfig `yaml:"cart_service"`
+	ProductService ServiceConfig `yaml:"product_service"`
+	PaymentService ServiceConfig `yaml:"payment_service"`
+	OrderService   ServiceConfig `yaml:"order_service"`
+	StockService   ServiceConfig `yaml:"stock_service"`
+}
+
+type ServiceConfig struct {
+	Address string `yaml:"address"`
 }
 
 type Nats struct {
