@@ -60,7 +60,7 @@ echo ""
 echo "  Importing images into minikube..."
 for svc in $SERVICES; do
     echo "  Loading gomall/$svc:latest..."
-    minikube image load "gomall/${svc}:latest"
+    minikube image load "gomall/${svc}:latest" --overwrite=true
 done
 echo "  All images loaded into minikube."
 
@@ -76,6 +76,10 @@ echo ""
 echo "[5/6] Deploying Go microservices and Prometheus..."
 kubectl apply -f k8s/services/
 kubectl apply -f k8s/monitoring/
+echo "  Restarting deployments to use the newly loaded images..."
+for svc in $SERVICES; do
+    kubectl rollout restart deployment/${svc} -n ${NAMESPACE}
+done
 
 # 6. Wait for pods to be ready
 echo ""
