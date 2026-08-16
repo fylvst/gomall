@@ -29,9 +29,13 @@ fi
 # 2. Ensure Docker infrastructure is up
 echo ""
 echo "[2/6] Checking Docker infrastructure..."
-if ! docker ps --format '{{.Names}}' | grep -q 'mysql'; then
-    echo "  Starting docker-compose infrastructure..."
-    docker-compose up -d
+INFRA_WAS_RUNNING=false
+if docker ps --format '{{.Names}}' | grep -q 'mysql'; then
+    INFRA_WAS_RUNNING=true
+fi
+echo "  Ensuring docker-compose infrastructure is running..."
+docker-compose up -d --remove-orphans
+if [ "${INFRA_WAS_RUNNING}" = false ]; then
     echo "  Waiting for infrastructure to be ready..."
     sleep 15
 else
@@ -67,15 +71,17 @@ kubectl apply -f k8s/namespace.yaml
 kubectl apply -f k8s/external-services/
 echo "  ExternalName services created."
 
-# 5. Deploy Go microservices
+# 5. Deploy Go microservices and in-cluster monitoring
 echo ""
-echo "[5/6] Deploying Go microservices..."
+echo "[5/6] Deploying Go microservices and Prometheus..."
 kubectl apply -f k8s/services/
+kubectl apply -f k8s/monitoring/
 
 # 6. Wait for pods to be ready
 echo ""
 echo "[6/6] Waiting for pods to be ready..."
 kubectl wait --for=condition=ready pod -l app=facade -n ${NAMESPACE} --timeout=180s 2>/dev/null || true
+kubectl wait --for=condition=ready pod -l app=prometheus -n ${NAMESPACE} --timeout=180s 2>/dev/null || true
 
 echo ""
 echo "============================================"
@@ -91,6 +97,9 @@ echo "============================================"
 FACADE_URL=$(minikube service facade-service -n ${NAMESPACE} --url 2>/dev/null || echo "N/A")
 echo "  Facade URL: ${FACADE_URL}"
 echo "  Or use port-forward: kubectl port-forward -n ${NAMESPACE} svc/facade-service 8081:8081"
+echo ""
+echo "  Prometheus: kubectl port-forward -n ${NAMESPACE} svc/prometheus 9090:9090"
+echo "  Then open: http://localhost:9090"
 echo ""
 echo "  Check Consul: http://localhost:8500/v1/catalog/services"
 echo ""

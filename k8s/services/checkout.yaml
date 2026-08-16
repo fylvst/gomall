@@ -65,3 +65,6 @@ spec:
   - name: rpc
     port: 8885
     targetPort: 8885
+  - name: metrics
+    port: 9995
+    targetPort: 9995

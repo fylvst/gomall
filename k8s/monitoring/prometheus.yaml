@@ -1,0 +1,103 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: gomall
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+
+    scrape_configs:
+      - job_name: facade
+        static_configs:
+          - targets: ["facade-service:8091"]
+      - job_name: user
+        static_configs:
+          - targets: ["user-service:9991"]
+      - job_name: product
+        static_configs:
+          - targets: ["product-service:9992"]
+      - job_name: cart
+        static_configs:
+          - targets: ["cart-service:9993"]
+      - job_name: payment
+        static_configs:
+          - targets: ["payment-service:9994"]
+      - job_name: checkout
+        static_configs:
+          - targets: ["checkout-service:9995"]
+      - job_name: order
+        static_configs:
+          - targets: ["order-service:9996"]
+      - job_name: email
+        static_configs:
+          - targets: ["email-service:9997"]
+      - job_name: stock
+        static_configs:
+          - targets: ["stock-service:9998"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: gomall
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+          ports:
+            - name: http
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9090
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: gomall
+spec:
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
