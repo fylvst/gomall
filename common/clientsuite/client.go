@@ -15,12 +15,25 @@
 package clientsuite
 
 import (
+	"fmt"
+	"net"
+
 	"github.com/cloudwego/kitex/client"
 	"github.com/cloudwego/kitex/pkg/rpcinfo"
 	"github.com/cloudwego/kitex/pkg/transmeta"
 	"github.com/kitex-contrib/obs-opentelemetry/tracing"
 	consul "github.com/kitex-contrib/registry-consul"
 )
+
+// ResolveHostPort resolves a DNS-based service address to an IP endpoint that
+// Kitex's direct-access resolver can consume reliably.
+func ResolveHostPort(hostPort string) string {
+	addr, err := net.ResolveTCPAddr("tcp", hostPort)
+	if err != nil {
+		panic(fmt.Errorf("resolve RPC service address %q: %w", hostPort, err))
+	}
+	return addr.String()
+}
 
 type CommonGrpcClientSuite struct {
 	CurrentServiceName string

@@ -69,7 +69,7 @@ func InitClient() {
 func serviceOptions(address string) []client.Option {
 	opts := []client.Option{commonSuite}
 	if conf.GetConf().Env == "k8s" {
-		opts = append(opts, client.WithHostPorts(address))
+		opts = append(opts, client.WithHostPorts(clientsuite.ResolveHostPort(address)))
 	}
 	return opts
 }

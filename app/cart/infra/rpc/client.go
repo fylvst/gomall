@@ -51,7 +51,7 @@ func initProductClient() {
 		}),
 	}
 	if conf.GetConf().Env == "k8s" {
-		opts = append(opts, client.WithHostPorts(conf.GetConf().RPC.ProductService.Address))
+		opts = append(opts, client.WithHostPorts(clientsuite.ResolveHostPort(conf.GetConf().RPC.ProductService.Address)))
 	}
 
 	ProductClient, err = productcatalogservice.NewClient("product", opts...)
